@@ -3,2227 +3,1247 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#050811" />
-  <title>OmniStream Hub — Smart TV, Stremio, Pluto TV & IPTV</title>
-  <link rel="manifest" href="./manifest.json" />
-
-  <!-- Motores de Mídia + P2P QR Remote -->
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dashjs@4.7.4/dist/dash.all.min.js"></script>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-
+  <meta name="theme-color" content="#090d16" />
+  <title>OmniStream Hub — Smart TV</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
   <style>
     :root {
-      --bg-main: #050811;
-      --bg-panel: rgba(11, 17, 32, 0.96);
-      --bg-panel-solid: #0b1120;
-      --bg-card: rgba(255, 255, 255, 0.05);
-      --bg-card-hover: rgba(37, 99, 235, 0.24);
-      --accent: #2563eb;
-      --accent-glow: #38bdf8;
-      --stremio: #7b5bf5;
-      --text-primary: #f8fafc;
-      --text-secondary: #94a3b8;
-      --border: rgba(255, 255, 255, 0.12);
-      --danger: #ef4444;
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.75);
       --success: #22c55e;
-      --warning: #f59e0b;
-      --focus-ring: 0 0 0 3px #38bdf8;
+      --danger: #ef4444;
     }
 
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     }
 
-    body {
-      background: var(--bg-main);
-      color: var(--text-primary);
-      height: 100vh;
-      overflow: hidden;
-      display: flex;
-      user-select: none;
-    }
-
-    /* MODO PERFORMANCE SMART TV (Zero Blur / GPU Leve) */
-    body.tv-perf .sidebar,
-    body.tv-perf .ctrl-btn,
-    body.tv-perf .modal-backdrop,
-    body.tv-perf .addons-drawer {
-      backdrop-filter: none !important;
-      background: var(--bg-panel-solid) !important;
-    }
-
-    body.tv-perf .radio-pulse {
-      animation: none !important;
-    }
-
-    .focusable:focus,
-    .tv-focused {
-      outline: none;
-      box-shadow: var(--focus-ring) !important;
-      border-color: var(--accent-glow) !important;
-      background: var(--bg-card-hover) !important;
-      z-index: 10;
-    }
-
-    /* ================= SIDEBAR ================= */
-    .sidebar {
-      width: 430px;
-      max-width: 94vw;
-      height: 100vh;
-      background: var(--bg-panel);
-      backdrop-filter: blur(16px);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      z-index: 30;
-      transform: translate3d(0, 0, 0);
-      transition: transform 0.22s ease-out;
-      will-change: transform;
-    }
-
-    body.cinema-mode .sidebar {
-      transform: translate3d(-100%, 0, 0);
-      position: absolute;
-    }
-
-    .brand-header {
-      padding: 12px 14px 10px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-
-    .brand-title {
-      font-size: 1.1rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      flex-wrap: wrap;
-    }
-
-    .pill-btn {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      color: var(--text-primary);
-      font-size: 0.7rem;
-      padding: 4px 8px;
-      border-radius: 999px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .pill-btn.shield {
-      background: rgba(34, 197, 94, 0.16);
-      border-color: rgba(34, 197, 94, 0.45);
-      color: #86efac;
-    }
-
-    .pill-btn.shield.off {
-      background: rgba(239, 68, 68, 0.16);
-      border-color: rgba(239, 68, 68, 0.45);
-      color: #fca5a5;
-    }
-
-    .pill-btn.perf-on {
-      background: rgba(56, 189, 248, 0.18);
-      border-color: var(--accent-glow);
-      color: var(--accent-glow);
-    }
-
-    .pill-btn.admin {
-      background: rgba(245, 158, 11, 0.16);
-      border-color: rgba(245, 158, 11, 0.42);
-      color: #fcd34d;
-    }
-
-    /* BUSCA UNIFICADA */
-    .search-hub {
-      padding: 10px 14px;
-      background: rgba(15, 23, 42, 0.75);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .search-input-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-
-    .search-input-wrap input {
-      width: 100%;
-      background: #060a14;
-      color: var(--text-primary);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 8px;
-      padding: 9px 32px 9px 11px;
-      font-size: 0.86rem;
-    }
-
-    .clear-search-btn {
-      position: absolute;
-      right: 9px;
-      background: none;
-      border: none;
-      color: var(--text-secondary);
-      font-size: 0.9rem;
-      cursor: pointer;
-      display: none;
-    }
-
-    .filter-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    select, input[type="text"], input[type="password"], textarea {
-      background: #0f172a;
-      color: var(--text-primary);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 0.81rem;
-    }
-
-    select { cursor: pointer; width: 100%; }
-
-    /* ATALHOS RÁPIDOS */
-    .quick-dock {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      padding: 8px 14px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .dock-btn {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      color: var(--text-primary);
-      border-radius: 8px;
-      padding: 7px 4px;
-      font-size: 0.72rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: center;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .dock-btn.stremio-btn {
-      border-color: rgba(123, 91, 245, 0.55);
-      background: rgba(123, 91, 245, 0.16);
-    }
-
-    .results-status-bar {
-      padding: 6px 14px;
-      font-size: 0.73rem;
-      color: var(--text-secondary);
-      display: flex;
-      justify-content: space-between;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    /* LISTA VIRTUALIZADA (60 FPS) */
-    .virtual-viewport {
-      flex: 1;
-      overflow-y: auto;
-      position: relative;
-      contain: strict;
-    }
-
-    .virtual-viewport::-webkit-scrollbar { width: 6px; }
-    .virtual-viewport::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.2);
-      border-radius: 3px;
-    }
-
-    .virtual-spacer {
-      position: relative;
-      width: 100%;
-    }
-
-    .virtual-window {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      padding: 8px 12px;
-      will-change: transform;
-    }
-
-    .channel-card {
-      height: 64px;
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 8px 12px;
-      background: var(--bg-card);
-      border: 1px solid transparent;
-      border-radius: 10px;
-      cursor: pointer;
-    }
-
-    .channel-card:hover {
-      background: var(--bg-card-hover);
-      border-color: rgba(56, 189, 248, 0.35);
-    }
-
-    .channel-card.playing {
-      background: rgba(37, 99, 235, 0.3);
-      border-color: var(--accent-glow);
-    }
-
-    .media-poster {
-      width: 34px;
-      height: 48px;
-      border-radius: 5px;
-      object-fit: cover;
-      background: #1e293b;
-      flex-shrink: 0;
-    }
-
-    .channel-info { min-width: 0; flex: 1; }
-
-    .channel-name {
-      font-size: 0.9rem;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .channel-meta {
-      font-size: 0.71rem;
-      color: var(--text-secondary);
-      margin-top: 3px;
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-
-    .engine-tag {
-      background: rgba(255, 255, 255, 0.1);
-      padding: 1px 6px;
-      border-radius: 4px;
-      font-size: 0.64rem;
-      text-transform: uppercase;
-      color: var(--accent-glow);
-      font-weight: 700;
-    }
-
-    .engine-tag.stremio { background: rgba(123, 91, 245, 0.25); color: #c4b5fd; }
-    .engine-tag.shield { background: rgba(34, 197, 94, 0.16); color: #86efac; }
-
-    /* ================= PALCO DO REPRODUTOR ================= */
-    .stage {
-      flex: 1;
-      position: relative;
-      background: #000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-
-    video, iframe {
+    html, body {
       width: 100%;
       height: 100%;
-      border: none;
-      background: #000;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+      font-size: 18px;
     }
 
-    video { object-fit: contain; }
-    #yt-frame, #site-frame { display: none; }
-    #site-frame { background: #090d16; }
-
-    .radio-overlay {
-      position: absolute;
-      inset: 0;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at center, #1e293b 0%, #050811 100%);
-      z-index: 5;
-      pointer-events: none;
+    /* Modo Performance TV (60 FPS): remove blur pesado em hardware de TV */
+    body.tv-perf * {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
     }
 
-    .radio-overlay.active { display: flex; }
-
-    .radio-pulse {
-      width: 88px;
-      height: 88px;
-      border-radius: 50%;
-      background: var(--accent);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 2rem;
-      animation: pulse 2s infinite;
-      margin-bottom: 14px;
-    }
-
-    @keyframes pulse {
-      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7); }
-      70% { box-shadow: 0 0 0 22px rgba(56, 189, 248, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
-    }
-
-    /* OSD HUD */
-    .osd-top, .osd-bottom {
-      position: absolute;
-      left: 0;
-      right: 0;
-      padding: 14px 20px;
+    /* Foco D-Pad de alto contraste para controle remoto */
+    [data-focusable]:focus,
+    button:focus,
+    input:focus,
+    select:focus {
+      outline: 4px solid var(--accent) !important;
+      outline-offset: 3px !important;
+      transform: scale(1.03);
+      box-shadow: 0 0 22px var(--accent-glow) !important;
       z-index: 20;
+    }
+
+    /* Topbar */
+    .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      transition: opacity 0.25s ease, transform 0.25s ease;
-    }
-
-    .osd-top {
+      gap: 1rem;
+      padding: 1rem 2rem;
+      background: #0d1322;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
       top: 0;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.9), transparent);
-      gap: 10px;
+      z-index: 50;
     }
 
-    .osd-bottom {
-      bottom: 0;
-      background: linear-gradient(to top, rgba(0,0,0,0.92), transparent);
-      gap: 10px;
-    }
-
-    .osd-hidden .osd-top { opacity: 0; transform: translateY(-16px); pointer-events: none; }
-    .osd-hidden .osd-bottom { opacity: 0; transform: translateY(16px); pointer-events: none; }
-
-    .now-playing-title { font-size: 1.15rem; font-weight: 700; }
-    .now-playing-sub { font-size: 0.78rem; color: var(--text-secondary); margin-top: 2px; }
-
-    .osd-controls { display: flex; gap: 7px; flex-wrap: wrap; }
-
-    .ctrl-btn {
-      background: rgba(15, 23, 42, 0.9);
-      color: #fff;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 11px;
-      font-size: 0.79rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .ctrl-btn:hover { background: var(--accent); border-color: var(--accent-glow); }
-    .ctrl-btn.stremio-accent { background: rgba(123, 91, 245, 0.25); border-color: rgba(123, 91, 245, 0.65); color: #ddd6fe; }
-    .ctrl-btn.shield-active { border-color: rgba(34, 197, 94, 0.55); color: #86efac; }
-
-    .status-banner {
-      position: absolute;
-      top: 70px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #0f172a;
-      border: 1px solid var(--accent-glow);
-      padding: 8px 18px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      z-index: 25;
-      display: none;
-    }
-
-    .status-banner.visible { display: block; }
-
-    /* ================= MODAIS & DRAWERS ================= */
-    .addons-drawer {
-      position: absolute;
-      top: 62px;
-      right: 18px;
-      width: 430px;
-      max-width: 92vw;
-      max-height: calc(100vh - 88px);
-      background: rgba(12, 18, 34, 0.97);
-      border: 1px solid rgba(123, 91, 245, 0.55);
-      border-radius: 14px;
-      padding: 15px;
-      z-index: 40;
-      display: none;
-      flex-direction: column;
-      gap: 10px;
-      overflow-y: auto;
-    }
-
-    .addons-drawer.open { display: flex; }
-
-    .addon-card {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(2, 6, 23, 0.86);
-      backdrop-filter: blur(8px);
-      z-index: 100;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
-    }
-
-    .modal-backdrop.open { display: flex; }
-
-    .modal-box {
-      width: 880px;
-      max-width: 96vw;
-      max-height: 90vh;
-      background: #0d1424;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .modal-box.qr-box {
-      width: 440px;
-      text-align: center;
-      padding: 22px;
-      gap: 14px;
-      align-items: center;
-    }
-
-    #qrcode-canvas {
-      background: #fff;
-      padding: 12px;
-      border-radius: 12px;
-      display: inline-block;
-    }
-
-    .admin-header {
-      padding: 15px 20px;
-      border-bottom: 1px solid var(--border);
+    .brand {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      background: #0f172a;
+      gap: 0.75rem;
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
     }
 
-    .admin-nav {
-      display: flex;
-      gap: 7px;
-      padding: 10px 20px;
-      background: rgba(15, 23, 42, 0.6);
-      border-bottom: 1px solid var(--border);
-      flex-wrap: wrap;
+    .brand-badge {
+      background: var(--accent);
+      color: #04101f;
+      font-size: 0.75rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      font-weight: 800;
     }
 
-    .admin-tab {
-      background: var(--bg-card);
-      color: var(--text-secondary);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .admin-tab.active { background: var(--accent); color: #fff; border-color: var(--accent-glow); }
-
-    .admin-body {
-      padding: 18px 20px;
-      overflow-y: auto;
+    .search-box {
       flex: 1;
+      max-width: 520px;
       display: flex;
-      flex-direction: column;
-      gap: 14px;
+      gap: 0.5rem;
     }
 
-    .admin-section { display: none; flex-direction: column; gap: 12px; }
-    .admin-section.active { display: flex; }
+    .search-box input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      font-size: 1rem;
+    }
 
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .form-group { display: flex; flex-direction: column; gap: 4px; }
-    .form-group label { font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .btn {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.65rem 1rem;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: #273549;
+    }
 
     .btn-primary {
       background: var(--accent);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 9px 14px;
-      font-size: 0.83rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.08);
-      color: #f8fafc;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 0.78rem;
-      cursor: pointer;
+      color: #04101f;
+      border-color: transparent;
+      font-weight: 700;
     }
 
     .btn-danger {
       background: rgba(239, 68, 68, 0.18);
       color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.4);
-      border-radius: 7px;
-      padding: 5px 9px;
-      font-size: 0.75rem;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    /* Abas de Navegação */
+    .nav-tabs {
+      display: flex;
+      gap: 0.75rem;
+      padding: 1rem 2rem;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 0.65rem 1.25rem;
+      border-radius: 999px;
+      font-size: 1rem;
+      font-weight: 600;
       cursor: pointer;
     }
 
-    .admin-item-list { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
-    .admin-item {
+    .tab-btn.active {
+      background: var(--accent);
+      color: #04101f;
+      border-color: var(--accent);
+    }
+
+    /* Status Bar */
+    .status-strip {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 9px 12px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border);
-      border-radius: 9px;
+      padding: 0.6rem 2rem;
+      background: rgba(15, 23, 42, 0.7);
+      font-size: 0.85rem;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
     }
 
-    .admin-item-meta { min-width: 0; flex: 1; }
-    .admin-item-meta strong { display: block; font-size: 0.86rem; }
-    .admin-item-meta small { color: var(--text-secondary); font-size: 0.73rem; word-break: break-all; }
-
-    .log-box {
-      background: #050811;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px;
-      font-family: Consolas, monospace;
-      font-size: 0.73rem;
-      color: #94a3b8;
-      max-height: 140px;
-      overflow-y: auto;
+    .pill-ok {
+      color: #86efac;
+      font-weight: 600;
     }
 
-    /* ================= INTERFACE CONTROLE REMOTO (SMARTPHONE) ================= */
-    .mobile-remote-shell {
-      display: none;
+    /* Conteúdo e Grade */
+    .container {
+      padding: 1.5rem 2rem 3rem;
+    }
+
+    .section-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 1.25rem 0 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 1.1rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
       flex-direction: column;
-      width: 100vw;
-      height: 100vh;
-      background: #060a14;
-      padding: 18px;
-      gap: 14px;
-      overflow-y: auto;
+      transition: transform 0.14s ease;
     }
 
-    body.remote-client-mode .sidebar,
-    body.remote-client-mode .stage {
-      display: none !important;
+    .card-poster {
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      object-fit: cover;
+      background: #1e293b;
     }
 
-    body.remote-client-mode .mobile-remote-shell {
+    .card-portal-banner {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+    }
+
+    .card-body {
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Modais */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.92);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
       display: flex;
     }
 
-    .dpad-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      max-width: 300px;
+    .modal-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
       width: 100%;
-      margin: 6px auto;
+      max-width: 960px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 1.5rem;
     }
 
-    .dpad-btn {
-      background: #131c31;
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      color: #fff;
-      border-radius: 14px;
-      height: 64px;
-      font-size: 1.25rem;
-      font-weight: 700;
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stream-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      margin-top: 1rem;
+    }
+
+    .stream-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      text-align: left;
+      color: var(--text);
       cursor: pointer;
     }
 
-    .dpad-btn:active { background: var(--accent); transform: scale(0.96); }
-    .dpad-btn.ok { background: var(--accent); font-size: 1rem; }
+    .addon-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      background: var(--surface-alt);
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      margin-bottom: 0.6rem;
+    }
 
-    @media (max-width: 780px) {
-      .sidebar { position: absolute; width: 100%; }
-      .form-grid { grid-template-columns: 1fr; }
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 0.7rem 0.9rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0b1120;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    /* Player Overlay */
+    .player-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      display: none;
+      flex-direction: column;
+      z-index: 200;
+    }
+
+    .player-overlay.open {
+      display: flex;
+    }
+
+    .player-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      background: #0b1120;
+      border-bottom: 1px solid var(--border);
+    }
+
+    #videoPlayer {
+      width: 100%;
+      height: 100%;
+      background: #000;
+    }
+
+    #portalFrame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #000;
     }
   </style>
 </head>
-<body>
+<body class="tv-perf">
 
-  <!-- =======================================================================
-       MODO CONTROLE REMOTO (SMARTPHONE VIA QR CODE)
-       ======================================================================= -->
-  <section class="mobile-remote-shell" id="mobile-remote-shell">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <strong style="font-size:1.15rem;">📱 Controle OmniStream TV</strong>
-      <span id="remote-conn-status" class="pill-btn shield">🟡 Conectando...</span>
+  <!-- Barra Superior -->
+  <header class="topbar">
+    <div class="brand">
+      <span>OmniStream Hub</span>
+      <span class="brand-badge">TV 60FPS</span>
     </div>
 
-    <div class="form-group">
-      <label>Buscar Filme, Série ou Canal na TV</label>
-      <div style="display:flex; gap:8px;">
-        <input type="text" id="remote-search-input" placeholder="Ex: Interestelar, ESPN, Globo..." />
-        <button class="btn-primary" id="remote-send-search">Buscar</button>
+    <div class="search-box">
+      <input id="searchInput" data-focusable type="text" placeholder="Buscar filmes, séries, canais..." />
+      <button id="searchBtn" data-focusable class="btn btn-primary">Buscar</button>
+    </div>
+
+    <div class="top-actions">
+      <button id="btnAddons" data-focusable class="btn">🧩 Addons (<span id="addonCount">0</span>)</button>
+      <button id="btnShield" data-focusable class="btn">🛡️ OmniShield: ON</button>
+      <button id="btnAdmin" data-focusable class="btn">⚙ Admin</button>
+    </div>
+  </header>
+
+  <!-- Abas -->
+  <nav class="nav-tabs" id="navTabs">
+    <button class="tab-btn active" data-focusable data-tab="all">🔥 Destaques & Stremio</button>
+    <button class="tab-btn" data-focusable data-tab="live">📺 TV ao Vivo & Portais</button>
+    <button class="tab-btn" data-focusable data-tab="movies">🎬 Filmes</button>
+    <button class="tab-btn" data-focusable data-tab="series">📺 Séries</button>
+  </nav>
+
+  <!-- Barra de Status do Proxy e Addons -->
+  <div class="status-strip">
+    <div>Proxy Anti-CORS: <span id="proxyStatusText" class="pill-ok">AUTO (streamingdenoe.otavio-farah2324.workers.dev)</span></div>
+    <div id="addonsLoadedList">Carregando addons base...</div>
+  </div>
+
+  <!-- Área Principal -->
+  <main class="container" id="mainContainer"></main>
+
+  <!-- Modal Detalhes & Streams Stremio -->
+  <div class="modal-backdrop" id="detailModal">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="detailTitle">Carregando...</h2>
+        <button id="closeDetailBtn" data-focusable class="btn btn-danger">✕ Fechar (Voltar)</button>
       </div>
-    </div>
-
-    <div class="form-group">
-      <label>Enviar Link Direto para a TV (Site, .m3u8 ou YouTube)</label>
-      <div style="display:flex; gap:8px;">
-        <input type="text" id="remote-url-input" placeholder="https://..." />
-        <button class="btn-primary" style="background:var(--stremio);" id="remote-send-url">Abrir</button>
+      <p id="detailMeta" style="color: var(--muted); margin-bottom: 0.75rem;"></p>
+      <p id="detailOverview" style="line-height: 1.5; margin-bottom: 1rem;"></p>
+      <div id="seasonEpisodeBar" style="display:none; gap:0.75rem; margin-bottom:1rem; align-items:center;">
+        <label>Temporada: <input id="seasonInput" data-focusable type="number" min="1" value="1" style="width:75px; padding:0.4rem; background:#0b1120; color:#fff; border:1px solid var(--border); border-radius:8px;"></label>
+        <label>Episódio: <input id="episodeInput" data-focusable type="number" min="1" value="1" style="width:75px; padding:0.4rem; background:#0b1120; color:#fff; border:1px solid var(--border); border-radius:8px;"></label>
+        <button id="reloadStreamsBtn" data-focusable class="btn btn-primary">Buscar Fontes</button>
       </div>
-    </div>
-
-    <div class="dpad-grid">
-      <div></div>
-      <button class="dpad-btn" data-rkey="ArrowUp">▲</button>
-      <div></div>
-      <button class="dpad-btn" data-rkey="ArrowLeft">◀</button>
-      <button class="dpad-btn ok" data-rkey="Enter">OK</button>
-      <button class="dpad-btn" data-rkey="ArrowRight">▶</button>
-      <button class="dpad-btn" style="font-size:0.85rem;" data-rkey="Escape">Voltar</button>
-      <button class="dpad-btn" data-rkey="ArrowDown">▼</button>
-      <button class="dpad-btn" style="font-size:0.85rem;" data-rmedia="sidebar">☰ Guia</button>
-    </div>
-
-    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; max-width:340px; width:100%; margin:0 auto;">
-      <button class="btn-secondary" style="padding:12px;" data-rmedia="prev">⏮ Canal -</button>
-      <button class="btn-secondary" style="padding:12px;" data-rmedia="playpause">⏯ Play/Pause</button>
-      <button class="btn-secondary" style="padding:12px;" data-rmedia="next">⏭ Canal +</button>
-    </div>
-  </section>
-
-  <!-- =======================================================================
-       BARRA LATERAL PRINCIPAL (TV / PC)
-       ======================================================================= -->
-  <aside class="sidebar" id="sidebar">
-    <div class="brand-header">
-      <div class="brand-title"><span>OmniStream</span></div>
-      <div class="header-actions">
-        <button class="pill-btn" id="btn-qr-remote" title="Parear controle remoto no celular">📱 QR</button>
-        <button class="pill-btn" id="btn-perf-mode" title="Alternar modo performance para Smart TV">⚡ TV</button>
-        <span class="pill-btn shield" id="adblock-badge" title="Gerenciar AdBlock">🛡️ 0</span>
-        <button class="pill-btn admin" id="btn-open-admin">⚙️ Admin</button>
-      </div>
-    </div>
-
-    <!-- BUSCA UNIFICADA -->
-    <div class="search-hub">
-      <div class="search-input-wrap">
-        <input type="text" id="unified-search" class="focusable" placeholder="Buscar canal, filme, série ou portal..." />
-        <button class="clear-search-btn" id="btn-clear-search">✕</button>
-      </div>
-
-      <div class="filter-row">
-        <select id="type-filter" class="focusable" aria-label="Tipo">
-          <option value="all" selected>🌎 Tudo (Unificado)</option>
-          <option value="movies_series">🎬 Filmes & Séries</option>
-          <option value="tv">📺 TV Ao Vivo</option>
-          <option value="sites">🌐 Portais Web</option>
-          <option value="radio">📻 Rádios</option>
-          <option value="webcams">📷 Câmeras</option>
-        </select>
-
-        <select id="country-filter" class="focusable" aria-label="País">
-          <option value="br" selected>🇧🇷 Brasil (BR)</option>
-          <option value="us">🇺🇸 EUA (US)</option>
-          <option value="pt">🇵🇹 Portugal (PT)</option>
-          <option value="es">🇪🇸 Espanha (ES)</option>
-          <option value="ar">🇦🇷 Argentina (AR)</option>
-          <option value="gb">🇬🇧 Reino Unido (GB)</option>
-          <option value="fr">🇫🇷 França (FR)</option>
-          <option value="de">🇩🇪 Alemanha (DE)</option>
-          <option value="jp">🇯🇵 Japão (JP)</option>
-          <option value="all">🌍 Mundial (ALL)</option>
-        </select>
-      </div>
-    </div>
-
-    <!-- ATALHOS RÁPIDOS -->
-    <div class="quick-dock">
-      <button class="dock-btn stremio-btn focusable" data-portal="site-stremio">🟣 Stremio</button>
-      <button class="dock-btn focusable" data-portal="site-pluto">🟡 Pluto TV</button>
-      <button class="dock-btn focusable" data-portal="site-famelack">🔵 Famelack</button>
-      <button class="dock-btn focusable" data-portal="site-esportevip">⚽ Esporte VIP</button>
-    </div>
-
-    <div class="results-status-bar">
-      <span id="results-summary">Inicializando...</span>
-      <span id="cache-indicator" style="color:#38bdf8;"></span>
-    </div>
-
-    <!-- VIEWPORT VIRTUALIZADO -->
-    <div class="virtual-viewport" id="virtual-viewport">
-      <div class="virtual-spacer" id="virtual-spacer">
-        <div class="virtual-window" id="virtual-window"></div>
-      </div>
-    </div>
-  </aside>
-
-  <!-- =======================================================================
-       PALCO DO REPRODUTOR
-       ======================================================================= -->
-  <main class="stage" id="stage">
-    <div class="status-banner" id="status-banner">Carregando...</div>
-
-    <div class="radio-overlay" id="radio-overlay">
-      <div class="radio-pulse">📻</div>
-      <h2 id="radio-title">Rádio Ao Vivo</h2>
-      <p style="color: var(--text-secondary); margin-top: 6px;">Transmissão de áudio ativa</p>
-    </div>
-
-    <video id="video-player" playsinline autoplay controls></video>
-    <iframe id="yt-frame" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
-    <iframe id="site-frame" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-read; clipboard-write" allowfullscreen></iframe>
-
-    <!-- OSD Superior -->
-    <div class="osd-top">
-      <div>
-        <div class="now-playing-title" id="np-title">OmniStream Hub</div>
-        <div class="now-playing-sub" id="np-sub">Use o controle remoto, celular via QR Code ou barra lateral</div>
-      </div>
-      <div class="osd-controls">
-        <button class="ctrl-btn stremio-accent focusable" id="btn-stremio-addons">🧩 Addons Stremio</button>
-        <button class="ctrl-btn shield-active focusable" id="btn-toggle-sandbox" style="display:none;">🛡️ Sandbox: ON</button>
-        <button class="ctrl-btn focusable" id="btn-reload-site" style="display:none;">🔄 Recarregar</button>
-        <button class="ctrl-btn focusable" id="btn-external-site" style="display:none;">↗ Janela Limpa</button>
-        <button class="ctrl-btn focusable" id="btn-toggle-sidebar">☰ Guia</button>
-      </div>
-    </div>
-
-    <!-- OSD Inferior -->
-    <div class="osd-bottom" id="media-osd-bottom">
-      <div class="osd-controls">
-        <button class="ctrl-btn focusable" id="btn-prev">⏮ Anterior</button>
-        <button class="ctrl-btn focusable" id="btn-playpause">⏯ Pausar/Play</button>
-        <button class="ctrl-btn focusable" id="btn-next">⏭ Próximo</button>
-        <button class="ctrl-btn focusable" id="btn-switch-source">🔄 Fonte (1/1)</button>
-        <button class="ctrl-btn shield-active focusable" id="btn-toggle-proxy">🔀 Proxy CORS: AUTO</button>
-        <button class="ctrl-btn focusable" id="btn-fullscreen">⛶ Tela Cheia</button>
-      </div>
-    </div>
-
-    <!-- DRAWER DE ADDONS STREMIO -->
-    <div class="addons-drawer" id="addons-drawer">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <strong style="font-size:0.98rem; color:#ddd6fe;">🧩 Addons Stremio (Filmes, Séries & Legendas)</strong>
-        <button class="btn-secondary" id="btn-close-addons">✕</button>
-      </div>
-      <p style="font-size:0.76rem; color:var(--text-secondary); line-height:1.4;">
-        Clique em <strong>"Copiar + Abrir Addons"</strong> para copiar o <code>manifest.json</code> e abrir a instalação dentro do Stremio Web.
-      </p>
-      <div style="display:flex; gap:8px;">
-        <button class="btn-primary" style="background:var(--stremio); flex:1;" id="btn-open-stremio-addons-page">
-          🟣 Ir para Addons no Stremio
-        </button>
-        <button class="btn-secondary" id="btn-copy-all-manifests">📋 Copiar Todos</button>
-      </div>
-      <div id="stremio-addons-list" style="display:flex; flex-direction:column; gap:8px;"></div>
-    </div>
-  </main>
-
-  <!-- =======================================================================
-       MODAL QR CODE (CONTROLE REMOTO PELO CELULAR)
-       ======================================================================= -->
-  <div class="modal-backdrop" id="qr-modal-backdrop">
-    <div class="modal-box qr-box">
-      <h3>📱 Controle Remoto pelo Celular</h3>
-      <p style="font-size:0.82rem; color:var(--text-secondary); line-height:1.45;">
-        Aponte a câmera do smartphone para o QR Code abaixo para usar o celular como teclado, buscador e controle direcional desta tela.
-      </p>
-      <div id="qrcode-canvas"></div>
-      <div style="font-size:0.78rem; color:var(--accent-glow);" id="peer-id-label">Gerando sessão P2P...</div>
-      <p id="qr-local-warning" style="display:none; font-size:0.74rem; color:var(--warning);">
-        Aviso: você está abrindo via arquivo local (file://). Hospede no GitHub Pages (HTTPS) para que o celular acesse o link pelo QR Code.
-      </p>
-      <button class="btn-secondary" id="btn-close-qr">Fechar</button>
+      <h3>Fontes de Reprodução (Addons Ativos)</h3>
+      <div id="streamsContainer" class="stream-list"></div>
     </div>
   </div>
 
-  <!-- =======================================================================
-       MODAL ADMIN
-       ======================================================================= -->
-  <div class="modal-backdrop" id="admin-modal-backdrop">
-    <div class="modal-box">
-      <div class="admin-header">
-        <h2>⚙️ Painel Administrativo & AdBlock Nativo</h2>
-        <button class="btn-secondary" id="btn-close-admin">✕ Fechar (ESC)</button>
+  <!-- Modal Gerenciador de Addons Stremio -->
+  <div class="modal-backdrop" id="addonsModal">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2>🧩 Addons Base & Personalizados (Stremio)</h2>
+        <button id="closeAddonsBtn" data-focusable class="btn btn-danger">✕ Fechar</button>
       </div>
-
-      <div class="admin-nav">
-        <button class="admin-tab active" data-admin-tab="sites">🌐 Sites & Programas</button>
-        <button class="admin-tab" data-admin-tab="addons">🧩 Addons Stremio</button>
-        <button class="admin-tab" data-admin-tab="streams">📺 Canais & M3U</button>
-        <button class="admin-tab" data-admin-tab="adblock">🛡️ AdBlock, Proxy & PIN</button>
-        <button class="admin-tab" data-admin-tab="backup">💾 Backup & Cache</button>
+      <div class="form-group" style="display:flex; gap:0.6rem;">
+        <input id="newAddonUrl" data-focusable type="text" placeholder="Cole a URL manifest.json do addon (ex: https://.../manifest.json)" />
+        <button id="installAddonBtn" data-focusable class="btn btn-primary">Instalar Addon</button>
       </div>
-
-      <div class="admin-body">
-        <div class="admin-section active" id="admin-sec-sites">
-          <div class="form-grid">
-            <div class="form-group">
-              <label>Nome do Site / Programa</label>
-              <input type="text" id="site-name-input" placeholder="Ex: Stremio, Pluto TV, Esporte VIP..." />
-            </div>
-            <div class="form-group">
-              <label>URL Completa</label>
-              <input type="text" id="site-url-input" placeholder="https://..." />
-            </div>
-            <div class="form-group">
-              <label>Categoria</label>
-              <input type="text" id="site-cat-input" value="Streaming" />
-            </div>
-            <div class="form-group">
-              <label>Modo de Abertura</label>
-              <select id="site-mode-input">
-                <option value="direct">📺 Iframe Direto (Stremio / Pluto TV)</option>
-                <option value="sandbox">🛡️ Iframe Sandbox Anti-Popup (Sites com anúncios)</option>
-                <option value="external">↗ Nova Janela Limpa</option>
-              </select>
-            </div>
-          </div>
-          <button class="btn-primary" id="btn-save-site">+ Adicionar Site / Programa</button>
-          <div class="admin-item-list" id="admin-sites-list"></div>
-        </div>
-
-        <div class="admin-section" id="admin-sec-addons">
-          <div class="form-grid">
-            <div class="form-group">
-              <label>Nome do Addon Stremio</label>
-              <input type="text" id="addon-name-input" placeholder="Ex: Brazuca Torrents..." />
-            </div>
-            <div class="form-group">
-              <label>URL do Manifest (/manifest.json)</label>
-              <input type="text" id="addon-url-input" placeholder="https://.../manifest.json" />
-            </div>
-          </div>
-          <button class="btn-primary" style="background:var(--stremio);" id="btn-save-addon">+ Adicionar Addon</button>
-          <div class="admin-item-list" id="admin-addons-list"></div>
-        </div>
-
-        <div class="admin-section" id="admin-sec-streams">
-          <div class="form-grid">
-            <div class="form-group">
-              <label>Nome do Canal</label>
-              <input type="text" id="stream-name-input" placeholder="Ex: Canal Esportes HD" />
-            </div>
-            <div class="form-group">
-              <label>URL (.m3u8, .mpd, YouTube, .mp4 ou .m3u)</label>
-              <input type="text" id="stream-url-input" placeholder="https://..." />
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Ou cole o conteúdo bruto #EXTM3U:</label>
-            <textarea id="m3u-raw-input" rows="3" placeholder="#EXTM3U&#10;#EXTINF:-1,Canal&#10;https://..."></textarea>
-          </div>
-          <button class="btn-primary" id="btn-save-stream">+ Salvar Canal / Importar M3U</button>
-          <div class="admin-item-list" id="admin-streams-list"></div>
-        </div>
-
-        <div class="admin-section" id="admin-sec-adblock">
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button class="btn-primary" id="btn-toggle-adblock-master">🛡️ AdBlock Nativo: ATIVADO</button>
-            <button class="btn-secondary" id="btn-clear-ad-logs">Limpar Histórico</button>
-          </div>
-
-          <div class="form-group">
-            <label>URL do Cloudflare Worker (Proxy Anti-CORS para .m3u8)</label>
-            <div style="display:flex; gap:8px;">
-              <input type="text" id="cors-proxy-input" placeholder="https://streamingdenoe.otavio-farah2324.workers.dev" />
-              <button class="btn-primary" id="btn-save-proxy">Salvar Proxy</button>
-            </div>
-          </div>
-
-          <div class="form-grid">
-            <div class="form-group">
-              <label>Bloquear Domínio / Palavra-chave</label>
-              <div style="display:flex; gap:8px;">
-                <input type="text" id="ad-rule-input" placeholder="Ex: popads, doubleclick..." />
-                <button class="btn-primary" id="btn-add-ad-rule">Bloquear</button>
-              </div>
-            </div>
-            <div class="form-group">
-              <label>PIN do Painel Admin (Opcional)</label>
-              <div style="display:flex; gap:8px;">
-                <input type="password" id="admin-pin-input" maxlength="8" placeholder="Vazio = livre" />
-                <button class="btn-secondary" id="btn-save-pin">Salvar PIN</button>
-              </div>
-            </div>
-          </div>
-          <div id="custom-rules-tags" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
-          <div class="log-box" id="adblock-log-box">Nenhum bloqueio registrado.</div>
-        </div>
-
-        <div class="admin-section" id="admin-sec-backup">
-          <p style="font-size:0.83rem; color:var(--text-secondary);">
-            Exporte ou importe todas as configurações em <code>.json</code> ou limpe o cache IndexedDB dos catálogos.
-          </p>
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button class="btn-primary" id="btn-export-json">⬇ Exportar Tudo (.json)</button>
-            <label class="btn-secondary" style="cursor:pointer;">
-              ⬆ Importar (.json)
-              <input type="file" id="input-import-json" accept=".json" style="display:none;" />
-            </label>
-            <button class="btn-secondary" id="btn-clear-idb">🧹 Limpar Cache IndexedDB</button>
-            <button class="btn-danger" id="btn-reset-all">Restaurar Padrões</button>
-          </div>
-        </div>
+      <div id="addonsManagerList"></div>
+      <div style="margin-top: 1rem; display:flex; justify-content:space-between;">
+        <button id="restoreBaseAddonsBtn" data-focusable class="btn">↻ Restaurar Addons Base</button>
       </div>
     </div>
+  </div>
+
+  <!-- Modal Admin & Configuração Proxy Cloudflare Worker -->
+  <div class="modal-backdrop" id="adminModal">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2>⚙ Painel Administrativo & Proxy Anti-CORS</h2>
+        <button id="closeAdminBtn" data-focusable class="btn btn-danger">✕ Fechar</button>
+      </div>
+
+      <div class="form-group">
+        <label for="workerUrlInput">URL do Cloudflare Worker (Proxy Anti-CORS)</label>
+        <input id="workerUrlInput" data-focusable type="text" />
+      </div>
+
+      <div class="form-group">
+        <label for="proxyModeSelect">Modo de Roteamento Anti-CORS</label>
+        <select id="proxyModeSelect" data-focusable>
+          <option value="AUTO">AUTO (Tenta direto e usa Worker se houver bloqueio CORS)</option>
+          <option value="PROXY">FORÇAR PROXY (Sempre via Cloudflare Worker)</option>
+          <option value="DIRECT">DIRETO (Sem proxy)</option>
+        </select>
+      </div>
+
+      <div style="display:flex; gap:0.75rem; margin-bottom:1.5rem;">
+        <button id="saveAdminBtn" data-focusable class="btn btn-primary">Salvar Configurações</button>
+        <button id="testWorkerBtn" data-focusable class="btn">Testar Conexão Worker</button>
+        <span id="workerTestResult" style="align-self:center; font-size:0.9rem;"></span>
+      </div>
+
+      <hr style="border-color: var(--border); margin: 1.25rem 0;" />
+      <h3 style="margin-bottom:0.75rem;">Adicionar Portal Web ou Canal IPTV (.m3u8)</h3>
+      <div style="display:grid; grid-template-columns: 1fr 2fr 1fr auto; gap:0.6rem;">
+        <input id="customTitle" data-focusable type="text" placeholder="Nome (ex: Canal 1)" />
+        <input id="customUrl" data-focusable type="text" placeholder="URL (.m3u8 ou https://...)" />
+        <select id="customType" data-focusable>
+          <option value="hls">Stream HLS (.m3u8)</option>
+          <option value="portal">Portal Web (Iframe)</option>
+        </select>
+        <button id="addCustomPortalBtn" data-focusable class="btn btn-primary">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Player Fullscreen (HLS / Vídeo / Portal Web) -->
+  <div class="player-overlay" id="playerOverlay">
+    <div class="player-bar">
+      <strong id="playerTitle">Reproduzindo</strong>
+      <div style="display:flex; gap:0.6rem;">
+        <button id="toggleProxyPlayerBtn" data-focusable class="btn">Alternar Proxy Worker</button>
+        <button id="closePlayerBtn" data-focusable class="btn btn-danger">✕ Sair do Player</button>
+      </div>
+    </div>
+    <video id="videoPlayer" controls autoplay playsinline></video>
+    <iframe id="portalFrame" style="display:none;" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>
   </div>
 
   <script>
     /* =========================================================================
-       0. REGISTRO SERVICE WORKER (PWA) & DETECÇÃO DE CONTROLE REMOTO MOBILE
+       1. CONFIGURAÇÕES PADRÃO & ADDONS BASE DO STREMIO
        ========================================================================= */
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
-
-    const urlParams = new URLSearchParams(location.search);
-    const remoteTargetPeerId = urlParams.get('remote');
-
-    /* =========================================================================
-       1. INDEXEDDB CACHE (STALE-WHILE-REVALIDATE PARA SMART TV)
-       ========================================================================= */
-    const OmniDB = {
-      db: null,
-      async init() {
-        if (!window.indexedDB) return null;
-        return new Promise((resolve) => {
-          try {
-            const req = indexedDB.open('OmniStreamDB', 1);
-            req.onupgradeneeded = (e) => {
-              const db = e.target.result;
-              if (!db.objectStoreNames.contains('catalogs')) {
-                db.createObjectStore('catalogs', { keyPath: 'key' });
-              }
-            };
-            req.onsuccess = (e) => { this.db = e.target.result; resolve(this.db); };
-            req.onerror = () => resolve(null);
-          } catch { resolve(null); }
-        });
-      },
-      async get(key) {
-        if (!this.db) await this.init();
-        if (!this.db) return null;
-        return new Promise((resolve) => {
-          try {
-            const tx = this.db.transaction('catalogs', 'readonly');
-            const req = tx.objectStore('catalogs').get(key);
-            req.onsuccess = () => resolve(req.result || null);
-            req.onerror = () => resolve(null);
-          } catch { resolve(null); }
-        });
-      },
-      async set(key, data) {
-        if (!this.db) await this.init();
-        if (!this.db) return;
-        try {
-          const tx = this.db.transaction('catalogs', 'readwrite');
-          tx.objectStore('catalogs').put({ key, data, updatedAt: Date.now() });
-        } catch {}
-      },
-      async clear() {
-        if (!this.db) await this.init();
-        if (!this.db) return;
-        try {
-          const tx = this.db.transaction('catalogs', 'readwrite');
-          tx.objectStore('catalogs').clear();
-        } catch {}
-      }
+    const STORAGE_KEYS = {
+      CONFIG: "omnistream_config_v2",
+      ADDONS: "omnistream_stremio_addons_v2",
+      PORTALS: "omnistream_custom_portals_v2"
     };
 
-    /* =========================================================================
-       2. OMNISHIELD ADBLOCK NATIVO
-       ========================================================================= */
-    const DEFAULT_AD_DOMAINS = [
-      'doubleclick.net', 'googlesyndication.com', 'googleadservices.com',
-      'adsterra', 'popads.net', 'popcash.net', 'propellerads', 'exoclick',
-      'taboola.com', 'outbrain.com', 'mgid.com', 'hilltopads', 'adnxs.com',
-      'criteo.com', 'pubmatic.com', 'rubiconproject.com', 'openx.net',
-      'adcash.com', 'juicyads.com', 'trafficjunky', 'zedo.com', 'revcontent',
-      'onclickalgo', 'acscdn.com', 'tsyndicate.com', 'amazon-adsystem.com',
-      'adskeeper', 'richpush', 'pushame', 'monetag'
+    const DEFAULT_CONFIG = {
+      workerUrl: "https://streamingdenoe.otavio-farah2324.workers.dev",
+      proxyMode: "AUTO", // AUTO | PROXY | DIRECT
+      omniShield: true,
+      tvPerf: true
+    };
+
+    // Addons base pré-carregados automaticamente na Smart TV
+    const BASE_STREMIO_ADDONS = [
+      {
+        url: "https://v3-cinemeta.strem.io/manifest.json",
+        fallback: {
+          id: "com.linvo.cinemeta",
+          name: "Cinemeta",
+          version: "3.0.13",
+          description: "Catálogo oficial de filmes e séries",
+          resources: ["catalog", "meta"],
+          types: ["movie", "series"]
+        }
+      },
+      {
+        url: "https://torrentio.strem.fun/manifest.json",
+        fallback: {
+          id: "com.stremio.torrentio.addon",
+          name: "Torrentio",
+          version: "0.0.15",
+          description: "Provedor de streams para filmes e séries",
+          resources: ["stream"],
+          types: ["movie", "series"]
+        }
+      },
+      {
+        url: "https://mediafusion.elfhosted.com/manifest.json",
+        fallback: {
+          id: "com.mediafusion.elfhosted",
+          name: "MediaFusion",
+          version: "4.3.0",
+          description: "Catálogos e streams multi-fonte",
+          resources: ["catalog", "meta", "stream"],
+          types: ["movie", "series"]
+        }
+      },
+      {
+        url: "https://aiostreams.elfhosted.com/manifest.json",
+        fallback: {
+          id: "com.aiostreams.elfhosted",
+          name: "AIOStreams",
+          version: "1.0.0",
+          description: "Agregador de streams",
+          resources: ["stream"],
+          types: ["movie", "series"]
+        }
+      },
+      {
+        url: "https://opensubtitles-v3.strem.io/manifest.json",
+        fallback: {
+          id: "org.stremio.opensubtitlesv3",
+          name: "OpenSubtitles v3",
+          version: "1.0.0",
+          description: "Legendas oficiais OpenSubtitles",
+          resources: ["subtitles"],
+          types: ["movie", "series"]
+        }
+      }
     ];
 
-    const adShield = {
-      enabled: JSON.parse(localStorage.getItem('omni_adblock_enabled') ?? 'true'),
-      customRules: JSON.parse(localStorage.getItem('omni_adblock_rules') || '[]'),
-      blockedCount: 0,
-      logs: [],
-      nativeWindowOpen: window.open.bind(window)
-    };
-
-    function isAdUrl(url) {
-      if (!adShield.enabled || !url) return false;
-      const lower = String(url).toLowerCase();
-      return [...DEFAULT_AD_DOMAINS, ...adShield.customRules].some(r => r && lower.includes(r.toLowerCase()));
-    }
-
-    function recordBlocked(type, target) {
-      adShield.blockedCount++;
-      const time = new Date().toLocaleTimeString('pt-BR');
-      adShield.logs.unshift(`[${time}] [${type}] ${String(target).slice(0, 80)}`);
-      if (adShield.logs.length > 35) adShield.logs.pop();
-
-      const badge = document.getElementById('adblock-badge');
-      if (badge) {
-        badge.textContent = adShield.enabled ? `🛡️ ${adShield.blockedCount}` : '⚠️ OFF';
-        badge.classList.toggle('off', !adShield.enabled);
-      }
-      const logBox = document.getElementById('adblock-log-box');
-      if (logBox) logBox.textContent = adShield.logs.join('\n') || 'Nenhum bloqueio registrado.';
-    }
-
-    window.open = function(url, target, features) {
-      if (adShield.enabled && !remoteTargetPeerId) {
-        recordBlocked('POPUP', url || 'window.open()');
-        showStatus('🛡️ AdBlock bloqueou um popup!');
-        return null;
-      }
-      return adShield.nativeWindowOpen(url, target, features);
-    };
-
-    const nativeFetch = window.fetch.bind(window);
-    window.fetch = function(input, init) {
-      const url = typeof input === 'string' ? input : (input && input.url) || '';
-      if (isAdUrl(url)) {
-        recordBlocked('FETCH', url);
-        return Promise.reject(new Error('Blocked by OmniShield'));
-      }
-      return nativeFetch(input, init);
-    };
-
-    const nativeXhrOpen = XMLHttpRequest.prototype.open;
-    XMLHttpRequest.prototype.open = function(method, url, ...rest) {
-      if (isAdUrl(url)) {
-        recordBlocked('XHR', url);
-        this._blockedByAdShield = true;
-      }
-      return nativeXhrOpen.call(this, method, url, ...rest);
-    };
-    const nativeXhrSend = XMLHttpRequest.prototype.send;
-    XMLHttpRequest.prototype.send = function(...args) {
-      if (this._blockedByAdShield) return;
-      return nativeXhrSend.apply(this, args);
-    };
-
-    /* =========================================================================
-       3. MODO CLIENTE REMOTO (SMARTPHONE VIA QR CODE)
-       ========================================================================= */
-    if (remoteTargetPeerId) {
-      document.body.classList.add('remote-client-mode');
-      const statusBadge = document.getElementById('remote-conn-status');
-
-      if (window.Peer) {
-        const peer = new Peer();
-        peer.on('open', () => {
-          const conn = peer.connect(remoteTargetPeerId, { reliable: true });
-          conn.on('open', () => {
-            statusBadge.textContent = '🟢 Conectado à TV';
-            statusBadge.classList.remove('off');
-
-            document.querySelectorAll('[data-rkey]').forEach(btn => {
-              btn.addEventListener('click', () => conn.send({ type: 'NAV', key: btn.dataset.rkey }));
-            });
-
-            document.querySelectorAll('[data-rmedia]').forEach(btn => {
-              btn.addEventListener('click', () => conn.send({ type: 'MEDIA', action: btn.dataset.rmedia }));
-            });
-
-            document.getElementById('remote-send-search').addEventListener('click', () => {
-              const q = document.getElementById('remote-search-input').value.trim();
-              conn.send({ type: 'SEARCH', query: q });
-            });
-
-            document.getElementById('remote-send-url').addEventListener('click', () => {
-              let url = document.getElementById('remote-url-input').value.trim();
-              if (!url) return;
-              if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-              conn.send({ type: 'OPEN_URL', url });
-              document.getElementById('remote-url-input').value = '';
-            });
-          });
-          conn.on('close', () => { statusBadge.textContent = '🔴 Desconectado'; statusBadge.classList.add('off'); });
-          conn.on('error', () => { statusBadge.textContent = '⚠️ Erro P2P'; statusBadge.classList.add('off'); });
-        });
-      }
-    }
-
-    /* =========================================================================
-       4. DADOS NATIVOS, PROXY CLOUDFLARE & VIRTUALIZAÇÃO DE LISTA
-       ========================================================================= */
-    const FAMELACK_BASE = 'https://raw.githubusercontent.com/famelack/famelack-data/main';
-    const CINEMETA_BASE = 'https://v3-cinemeta.strem.io';
-    const DEFAULT_CORS_PROXY = 'https://streamingdenoe.otavio-farah2324.workers.dev';
-    const ROW_STRIDE = 72; // 64px card + 8px gap
-
-    const DEFAULT_SITES = [
-      { id: 'site-stremio', name: 'Stremio Web (Filmes, Séries & Addons)', url: 'https://web.stremio.com/', category: 'Filmes & Séries', mode: 'direct' },
-      { id: 'site-pluto', name: 'Pluto TV Brasil (Canais & On Demand)', url: 'https://pluto.tv/br/home/', category: 'TV & Filmes Grátis', mode: 'direct' },
-      { id: 'site-famelack', name: 'Famelack Web (TV Global, Rádio & Câmeras)', url: 'https://famelack.com/', category: 'TV Global', mode: 'direct' },
-      { id: 'site-esportevip', name: 'Esporte VIP (Transmissões Esportivas)', url: 'https://esportevip.elementfx.com/', category: 'Esportes', mode: 'sandbox' }
+    const DEFAULT_PORTALS = [
+      { id: "pluto", title: "Pluto TV Brasil", subtitle: "Canais Gratuitos Ao Vivo", type: "portal", url: "https://pluto.tv/br/live-tv", icon: "📡" },
+      { id: "famelack", title: "Famelack TV", subtitle: "Canais Globais & Abertos", type: "portal", url: "https://famelack.com", icon: "🌐" },
+      { id: "esportevip", title: "Esporte VIP", subtitle: "Transmissões Esportivas (OmniShield)", type: "portal", url: "https://esportevip.com", icon: "⚽" },
+      { id: "plex", title: "Plex Live TV", subtitle: "Canais & Filmes Free", type: "portal", url: "https://watch.plex.tv/live-tv", icon: "🎬" }
     ];
 
-    const DEFAULT_STREMIO_ADDONS = [
-      { name: 'Torrentio (Filmes & Séries Universal)', desc: 'Principal agregador HD/4K para filmes e séries.', url: 'https://torrentio.strem.fun/manifest.json' },
-      { name: 'Comet | ElfHosted (Alta Velocidade)', desc: 'Busca ultrarrápida de filmes, séries e animes.', url: 'https://comet.elfhosted.com/manifest.json' },
-      { name: 'MediaFusion | ElfHosted (Filmes & Esportes)', desc: 'Catálogo universal com suporte regional e eventos ao vivo.', url: 'https://mediafusion.elfhosted.com/manifest.json' },
-      { name: 'AIOStreams | ElfHosted (Agregador)', desc: 'Unifica múltiplas fontes em uma única lista.', url: 'https://aiostreams.elfhosted.com/manifest.json' },
-      { name: 'Streaming Catalogs (Netflix, Max, Disney+)', desc: 'Catálogos em alta das principais plataformas.', url: 'https://7a82163c306e-stremio-netflix-catalog-addon.baby-beamup.club/manifest.json' },
-      { name: 'OpenSubtitles v3 (Legendas PT-BR)', desc: 'Sincronização automática de legendas.', url: 'https://opensubtitles-v3.strem.io/manifest.json' },
-      { name: 'Cinemeta Oficial (Catálogo IMDb)', desc: 'Metadados oficiais, capas e notas.', url: 'https://v3-cinemeta.strem.io/manifest.json' }
-    ];
-
-    const isSmartTvUA = /tizen|webos|smart-tv|smarttv|googletv|android tv|viera|netcast|bravia|hbbtv/i.test(navigator.userAgent);
-
-    const state = {
-      perfMode: JSON.parse(localStorage.getItem('omni_tv_perf') ?? JSON.stringify(isSmartTvUA)),
-      corsProxy: (localStorage.getItem('omni_cors_proxy') ?? DEFAULT_CORS_PROXY).replace(/\/+$/, ''),
-      proxyMode: localStorage.getItem('omni_proxy_mode') || 'auto', // 'auto' | 'always' | 'off'
-      searchQuery: '',
-      typeFilter: 'all',
-      countryFilter: 'br',
-      sites: JSON.parse(localStorage.getItem('omni_sites') || 'null') || DEFAULT_SITES,
-      stremioAddons: JSON.parse(localStorage.getItem('omni_stremio_addons') || 'null') || DEFAULT_STREMIO_ADDONS,
-      customStreams: JSON.parse(localStorage.getItem('omni_custom_streams') || '[]'),
-      adminPin: localStorage.getItem('omni_admin_pin') || '',
-      memCache: {},
-      unifiedItems: [],
-      focusedIndex: 0,
-      currentIndex: -1,
-      currentItem: null,
-      currentStreamIdx: 0,
-      hlsInstance: null,
-      dashInstance: null,
-      osdTimer: null,
-      searchDebounce: null,
-      scrollTicking: false
-    };
-
-    const el = {
-      sidebar: document.getElementById('sidebar'),
-      viewport: document.getElementById('virtual-viewport'),
-      spacer: document.getElementById('virtual-spacer'),
-      windowEl: document.getElementById('virtual-window'),
-      summary: document.getElementById('results-summary'),
-      cacheInd: document.getElementById('cache-indicator'),
-      searchInput: document.getElementById('unified-search'),
-      clearSearchBtn: document.getElementById('btn-clear-search'),
-      typeFilter: document.getElementById('type-filter'),
-      countryFilter: document.getElementById('country-filter'),
-      video: document.getElementById('video-player'),
-      yt: document.getElementById('yt-frame'),
-      siteFrame: document.getElementById('site-frame'),
-      radioOverlay: document.getElementById('radio-overlay'),
-      radioTitle: document.getElementById('radio-title'),
-      npTitle: document.getElementById('np-title'),
-      npSub: document.getElementById('np-sub'),
-      status: document.getElementById('status-banner'),
-      btnSource: document.getElementById('btn-switch-source'),
-      btnProxy: document.getElementById('btn-toggle-proxy'),
-      btnSandbox: document.getElementById('btn-toggle-sandbox'),
-      btnReloadSite: document.getElementById('btn-reload-site'),
-      btnExternalSite: document.getElementById('btn-external-site'),
-      mediaOsdBottom: document.getElementById('media-osd-bottom'),
-      addonsDrawer: document.getElementById('addons-drawer'),
-      stage: document.getElementById('stage')
-    };
-
-    function applyPerfMode() {
-      document.body.classList.toggle('tv-perf', state.perfMode);
-      const btn = document.getElementById('btn-perf-mode');
-      btn.classList.toggle('perf-on', state.perfMode);
-      btn.textContent = state.perfMode ? '⚡ TV: ON' : '⚡ TV';
-    }
-    applyPerfMode();
-
-    function updateProxyButtonUI() {
-      if (!el.btnProxy) return;
-      const labels = {
-        auto: '🔀 Proxy CORS: AUTO',
-        always: '🟢 Proxy CORS: SEMPRE',
-        off: '⚪ Proxy CORS: OFF'
-      };
-      el.btnProxy.textContent = labels[state.proxyMode] || labels.auto;
-      el.btnProxy.classList.toggle('shield-active', Boolean(state.corsProxy) && state.proxyMode !== 'off');
-    }
-    updateProxyButtonUI();
+    let appConfig = { ...DEFAULT_CONFIG, ...JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG) || "{}") };
+    let installedAddons = [];
+    let customPortals = JSON.parse(localStorage.getItem(STORAGE_KEYS.PORTALS) || "null") || [...DEFAULT_PORTALS];
+    let currentTab = "all";
+    let hlsInstance = null;
+    let activeStreamUrl = "";
+    let forceProxyCurrentStream = false;
 
     /* =========================================================================
-       5. BUSCA UNIFICADA COM CACHE INDEXEDDB
+       2. MOTOR ANTI-CORS INTELIGENTE (CLOUDFLARE WORKER)
        ========================================================================= */
-    function detectStreamType(url) {
-      if (!url) return 'native';
-      const clean = url.toLowerCase();
-      if (clean.includes('youtube.com') || clean.includes('youtu.be')) return 'youtube';
-      if (clean.includes('.m3u8')) return 'hls';
-      if (clean.includes('.mpd')) return 'dash';
-      return 'native';
+    function buildWorkerProxyUrl(targetUrl) {
+      const base = (appConfig.workerUrl || DEFAULT_CONFIG.workerUrl).replace(/\/+$/, "");
+      return `${base}/?url=${encodeURIComponent(targetUrl)}`;
     }
 
-    function normalizeFamelackEntry(raw, category) {
-      const streams = [];
-      if (Array.isArray(raw.iptv_urls)) raw.iptv_urls.forEach(u => { if (u) streams.push({ url: u, type: detectStreamType(u) }); });
-      if (Array.isArray(raw.youtube_urls)) raw.youtube_urls.forEach(u => { if (u) streams.push({ url: u, type: 'youtube' }); });
-      const singleUrl = raw.stream_url || raw.url;
-      if (singleUrl && !streams.some(s => s.url === singleUrl)) streams.push({ url: singleUrl, type: detectStreamType(singleUrl) });
-      if (!streams.length) return null;
+    async function smartFetch(targetUrl, options = {}, timeoutMs = 5000) {
+      const mode = appConfig.proxyMode || "AUTO";
 
-      return {
-        kind: 'stream',
-        id: raw.nanoid || `${category}-${raw.name}-${streams[0].url}`,
-        name: raw.name || 'Canal Sem Nome',
-        country: (raw.country || state.countryFilter || '').toUpperCase(),
-        category,
-        streams
-      };
-    }
-
-    async function fetchFamelackCategory(category, country) {
-      const key = `${category}:${country}`;
-      if (state.memCache[key]) return state.memCache[key];
-
-      const path = country === 'all'
-        ? `${FAMELACK_BASE}/${category}/categories/all.json`
-        : `${FAMELACK_BASE}/${category}/raw/countries/${country}.json`;
-
-      const cached = await OmniDB.get(key);
-      const isFresh = cached && (Date.now() - cached.updatedAt < 6 * 3600 * 1000);
-
-      const fetchAndStore = async () => {
+      const fetchWithTimeout = async (url) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
-          const res = await nativeFetch(path);
-          if (!res.ok) return cached ? cached.data : [];
-          const rawList = await res.json();
-          const normalized = rawList.map(i => normalizeFamelackEntry(i, category)).filter(Boolean);
-          state.memCache[key] = normalized;
-          OmniDB.set(key, normalized);
-          return normalized;
-        } catch {
-          return cached ? cached.data : [];
+          const response = await fetch(url, { ...options, signal: controller.signal });
+          clearTimeout(timer);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response;
+        } catch (err) {
+          clearTimeout(timer);
+          throw err;
         }
       };
 
-      if (cached && Array.isArray(cached.data)) {
-        state.memCache[key] = cached.data;
-        el.cacheInd.textContent = '⚡ Cache IDB';
-        if (!isFresh) fetchAndStore();
-        return cached.data;
+      if (mode === "DIRECT") {
+        return fetchWithTimeout(targetUrl);
       }
 
-      el.cacheInd.textContent = '🌐 Rede';
-      return fetchAndStore();
-    }
+      if (mode === "PROXY") {
+        return fetchWithTimeout(buildWorkerProxyUrl(targetUrl));
+      }
 
-    async function fetchCinemetaCatalog(query) {
+      // Modo AUTO: tenta requisição direta primeiro; se falhar (CORS/rede), usa o Worker
       try {
-        const movieUrl = query
-          ? `${CINEMETA_BASE}/catalog/movie/top/search=${encodeURIComponent(query)}.json`
-          : `${CINEMETA_BASE}/catalog/movie/top.json`;
-        const seriesUrl = query
-          ? `${CINEMETA_BASE}/catalog/series/top/search=${encodeURIComponent(query)}.json`
-          : `${CINEMETA_BASE}/catalog/series/top.json`;
-
-        const [movRes, serRes] = await Promise.all([nativeFetch(movieUrl), nativeFetch(seriesUrl)]);
-        const movJson = movRes.ok ? await movRes.json() : { metas: [] };
-        const serJson = serRes.ok ? await serRes.json() : { metas: [] };
-
-        const movies = (movJson.metas || []).slice(0, 12).map(m => ({
-          kind: 'stremio_media',
-          mediaType: 'movie',
-          id: m.id,
-          name: m.name,
-          year: m.releaseInfo || '',
-          rating: m.imdbRating || '',
-          poster: m.poster || '',
-          url: `https://web.stremio.com/#/detail/movie/${m.id}/${m.id}`
-        }));
-
-        const series = (serJson.metas || []).slice(0, 12).map(s => ({
-          kind: 'stremio_media',
-          mediaType: 'series',
-          id: s.id,
-          name: s.name,
-          year: s.releaseInfo || '',
-          rating: s.imdbRating || '',
-          poster: s.poster || '',
-          url: `https://web.stremio.com/#/detail/series/${s.id}`
-        }));
-
-        const combined = [];
-        const max = Math.max(movies.length, series.length);
-        for (let i = 0; i < max; i++) {
-          if (movies[i]) combined.push(movies[i]);
-          if (series[i]) combined.push(series[i]);
-        }
-        return combined;
+        return await fetchWithTimeout(targetUrl);
       } catch {
+        return await fetchWithTimeout(buildWorkerProxyUrl(targetUrl));
+      }
+    }
+
+    /* =========================================================================
+       3. INICIALIZAÇÃO DOS ADDONS BASE DO STREMIO
+       ========================================================================= */
+    function normalizeAddonTransport(url) {
+      let clean = url.trim();
+      if (clean.startsWith("stremio://")) {
+        clean = clean.replace(/^stremio:\/\//i, "https://");
+      }
+      if (!clean.endsWith("/manifest.json")) {
+        clean = clean.replace(/\/+$/, "") + "/manifest.json";
+      }
+      return clean;
+    }
+
+    async function fetchAddonManifest(manifestUrl, fallbackObj = null) {
+      const normalized = normalizeAddonTransport(manifestUrl);
+      try {
+        const res = await smartFetch(normalized, {}, 4500);
+        const manifest = await res.json();
+        if (!manifest || !manifest.name) throw new Error("Manifest inválido");
+        return { transportUrl: normalized, manifest };
+      } catch {
+        if (fallbackObj) {
+          return { transportUrl: normalized, manifest: fallbackObj };
+        }
+        throw new Error("Não foi possível carregar o manifest do addon.");
+      }
+    }
+
+    async function ensureBaseStremioAddons(forceReset = false) {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.ADDONS) || "[]");
+
+      // Se não for reset e já houver addons instalados além do Cinemeta, mantém
+      if (!forceReset && saved.length >= BASE_STREMIO_ADDONS.length) {
+        installedAddons = saved;
+        updateAddonsStatusUI();
+        return installedAddons;
+      }
+
+      // Garante que todos os addons base sejam pré-carregados e mesclados sem duplicar
+      const mergedMap = new Map();
+      saved.forEach((a) => mergedMap.set(a.transportUrl, a));
+
+      const results = await Promise.all(
+        BASE_STREMIO_ADDONS.map((item) => fetchAddonManifest(item.url, item.fallback))
+      );
+
+      results.forEach((addonObj) => {
+        if (!mergedMap.has(addonObj.transportUrl)) {
+          mergedMap.set(addonObj.transportUrl, addonObj);
+        }
+      });
+
+      installedAddons = Array.from(mergedMap.values());
+      localStorage.setItem(STORAGE_KEYS.ADDONS, JSON.stringify(installedAddons));
+      updateAddonsStatusUI();
+      return installedAddons;
+    }
+
+    function updateAddonsStatusUI() {
+      document.getElementById("addonCount").textContent = installedAddons.length;
+      const names = installedAddons.map((a) => a.manifest.name).join(" • ");
+      document.getElementById("addonsLoadedList").textContent = `Addons ativos: ${names}`;
+
+      const host = appConfig.workerUrl.replace(/^https?:\/\//, "");
+      document.getElementById("proxyStatusText").textContent = `${appConfig.proxyMode} (${host})`;
+    }
+
+    /* =========================================================================
+       4. OMNISHIELD (BLOQUEADOR NATIVO DE POPUPS)
+       ========================================================================= */
+    function initOmniShield() {
+      const originalOpen = window.open;
+      window.open = function (...args) {
+        if (appConfig.omniShield) {
+          console.warn("[OmniShield] Popup bloqueado:", args[0]);
+          return null;
+        }
+        return originalOpen.apply(window, args);
+      };
+    }
+
+    /* =========================================================================
+       5. CATÁLOGOS STREMIO (CINEMETA) & BUSCA UNIFICADA
+       ========================================================================= */
+    async function fetchCinemetaCatalog(type = "movie", catalog = "top", query = "") {
+      const baseUrl = query
+        ? `https://v3-cinemeta.strem.io/catalog/${type}/${catalog}/search=${encodeURIComponent(query)}.json`
+        : `https://v3-cinemeta.strem.io/catalog/${type}/${catalog}.json`;
+
+      try {
+        const res = await smartFetch(baseUrl, {}, 5000);
+        const data = await res.json();
+        return (data.metas || []).slice(0, 18);
+      } catch (err) {
+        console.error("Erro ao carregar catálogo:", err);
         return [];
       }
     }
 
-    async function runUnifiedSearch() {
-      const q = state.searchQuery.trim().toLowerCase();
-      const type = state.typeFilter;
-      const country = state.countryFilter;
+    function renderCard(item, isPortal = false) {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.setAttribute("tabindex", "0");
+      card.setAttribute("data-focusable", "true");
 
-      el.summary.textContent = 'Buscando...';
-
-      const needSites = (type === 'all' || type === 'sites');
-      const needTv = (type === 'all' || type === 'tv');
-      const needRadio = (type === 'radio' || (type === 'all' && q.length >= 2));
-      const needWebcams = (type === 'webcams' || (type === 'all' && q.length >= 2));
-      const needMovies = (type === 'all' || type === 'movies_series');
-
-      const [tvList, radioList, webcamList, mediaList] = await Promise.all([
-        needTv ? fetchFamelackCategory('tv', country) : Promise.resolve([]),
-        needRadio ? fetchFamelackCategory('radio', country) : Promise.resolve([]),
-        needWebcams ? fetchFamelackCategory('webcams', country) : Promise.resolve([]),
-        needMovies ? fetchCinemetaCatalog(q) : Promise.resolve([])
-      ]);
-
-      const results = [];
-
-      if (needSites) {
-        results.push(...state.sites
-          .filter(s => !q || s.name.toLowerCase().includes(q) || (s.category && s.category.toLowerCase().includes(q)))
-          .map(s => ({ ...s, kind: 'site' }))
-        );
-      }
-
-      if (needMovies && mediaList.length > 0) {
-        results.push(...(type === 'movies_series' ? mediaList : mediaList.slice(0, q ? 12 : 6)));
-      }
-
-      if (needTv) {
-        const allTv = [...state.customStreams, ...tvList];
-        results.push(...(q ? allTv.filter(c => c.name.toLowerCase().includes(q)) : allTv));
-      }
-
-      if (needRadio) {
-        results.push(...(q ? radioList.filter(c => c.name.toLowerCase().includes(q)) : radioList));
-      }
-
-      if (needWebcams) {
-        results.push(...(q ? webcamList.filter(c => c.name.toLowerCase().includes(q)) : webcamList));
-      }
-
-      state.unifiedItems = results;
-      state.focusedIndex = 0;
-      el.viewport.scrollTop = 0;
-      el.summary.textContent = `${results.length} itens (${country.toUpperCase()})`;
-      renderVirtualWindow();
-    }
-
-    /* =========================================================================
-       6. MOTOR DE VIRTUALIZAÇÃO DOM (60 FPS)
-       ========================================================================= */
-    function renderVirtualWindow() {
-      const total = state.unifiedItems.length;
-      el.spacer.style.height = `${Math.max(120, total * ROW_STRIDE + 16)}px`;
-
-      if (total === 0) {
-        el.windowEl.style.transform = 'translate3d(0, 0, 0)';
-        el.windowEl.innerHTML = `
-          <div style="padding:22px; text-align:center; color:var(--text-secondary); font-size:0.84rem;">
-            Nenhum resultado encontrado.<br>Tente mudar o filtro de País para <strong>Mundial (ALL)</strong>.
+      if (isPortal) {
+        card.innerHTML = `
+          <div class="card-portal-banner">${item.icon || "📺"}</div>
+          <div class="card-body">
+            <div class="card-title">${item.title}</div>
+            <div class="card-sub">${item.subtitle || item.type.toUpperCase()}</div>
           </div>
         `;
+        card.addEventListener("click", () => openMediaPlayer(item.title, item.url, item.type));
+      } else {
+        const poster = item.poster || "https://via.placeholder.com/300x450/1e293b/94a3b8?text=Sem+Capa";
+        card.innerHTML = `
+          <img class="card-poster" src="${poster}" alt="${item.name}" loading="lazy" />
+          <div class="card-body">
+            <div class="card-title">${item.name}</div>
+            <div class="card-sub">${item.type === "series" ? "Série" : "Filme"} ${item.releaseInfo ? "• " + item.releaseInfo : ""}</div>
+          </div>
+        `;
+        card.addEventListener("click", () => openStremioDetail(item));
+      }
+      return card;
+    }
+
+    async function renderHome(searchQuery = "") {
+      const container = document.getElementById("mainContainer");
+      container.innerHTML = `<p style="color:var(--muted);">Carregando conteúdo...</p>`;
+
+      if (searchQuery) {
+        const [movies, series] = await Promise.all([
+          fetchCinemetaCatalog("movie", "top", searchQuery),
+          fetchCinemetaCatalog("series", "top", searchQuery)
+        ]);
+        const filteredPortals = customPortals.filter((p) =>
+          p.title.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+
+        container.innerHTML = "";
+        if (filteredPortals.length) {
+          container.appendChild(createSection("📺 Canais & Portais Encontrados", filteredPortals, true));
+        }
+        container.appendChild(createSection(`🎬 Filmes para "${searchQuery}"`, movies, false));
+        container.appendChild(createSection(`📺 Séries para "${searchQuery}"`, series, false));
+        focusFirstElement();
         return;
       }
 
-      const scrollTop = el.viewport.scrollTop;
-      const viewHeight = el.viewport.clientHeight || 600;
-      const startIdx = Math.max(0, Math.floor(scrollTop / ROW_STRIDE) - 3);
-      const endIdx = Math.min(total, Math.ceil((scrollTop + viewHeight) / ROW_STRIDE) + 4);
+      container.innerHTML = "";
 
-      el.windowEl.style.transform = `translate3d(0, ${startIdx * ROW_STRIDE}px, 0)`;
-
-      let html = '';
-      for (let i = startIdx; i < endIdx; i++) {
-        const item = state.unifiedItems[i];
-        const isPlaying = state.currentItem && state.currentItem.id === item.id;
-        const isFocused = state.focusedIndex === i;
-        const cls = `channel-card ${isPlaying ? 'playing' : ''} ${isFocused ? 'tv-focused' : ''}`;
-
-        if (item.kind === 'site') {
-          const badgeClass = item.id === 'site-stremio' ? 'stremio' : 'shield';
-          const badgeText = item.mode === 'sandbox' ? '🛡️ Sandbox' : 'Web App';
-          html += `
-            <div class="${cls}" data-vidx="${i}">
-              <div class="channel-info">
-                <div class="channel-name">🌐 ${escapeHtml(item.name)}</div>
-                <div class="channel-meta">
-                  <span class="engine-tag ${badgeClass}">${badgeText}</span>
-                  <span>${escapeHtml(item.category || 'Portal')}</span>
-                </div>
-              </div>
-              <span style="color:var(--accent-glow);">▶</span>
-            </div>`;
-        } else if (item.kind === 'stremio_media') {
-          const typeLabel = item.mediaType === 'movie' ? 'FILME' : 'SÉRIE';
-          const posterHtml = item.poster ? `<img class="media-poster" src="${escapeHtml(item.poster)}" alt="" loading="lazy" />` : '';
-          html += `
-            <div class="${cls}" data-vidx="${i}">
-              ${posterHtml}
-              <div class="channel-info">
-                <div class="channel-name">${escapeHtml(item.name)}</div>
-                <div class="channel-meta">
-                  <span class="engine-tag stremio">${typeLabel}</span>
-                  ${item.year ? `<span>${escapeHtml(item.year)}</span>` : ''}
-                  ${item.rating ? `<span>⭐ ${escapeHtml(item.rating)}</span>` : ''}
-                </div>
-              </div>
-              <span style="color:#c4b5fd;">▶</span>
-            </div>`;
-        } else {
-          const primaryType = item.streams[0]?.type || 'hls';
-          const catIcon = item.category === 'radio' ? '📻' : (item.category === 'webcams' ? '📷' : '📺');
-          html += `
-            <div class="${cls}" data-vidx="${i}">
-              <div class="channel-info">
-                <div class="channel-name">${catIcon} ${escapeHtml(item.name)}</div>
-                <div class="channel-meta">
-                  <span>${item.country}</span>
-                  <span class="engine-tag">${primaryType}</span>
-                  ${item.streams.length > 1 ? `<span>+${item.streams.length - 1} alt</span>` : ''}
-                </div>
-              </div>
-              <span style="color:var(--accent-glow);">▶</span>
-            </div>`;
-        }
+      if (currentTab === "all" || currentTab === "live") {
+        container.appendChild(createSection("📺 TV ao Vivo & Portais Integrados", customPortals, true));
       }
-      el.windowEl.innerHTML = html;
+
+      if (currentTab === "all" || currentTab === "movies") {
+        const movies = await fetchCinemetaCatalog("movie", "top");
+        container.appendChild(createSection("🎬 Filmes em Alta (Stremio / Cinemeta)", movies, false));
+      }
+
+      if (currentTab === "all" || currentTab === "series") {
+        const series = await fetchCinemetaCatalog("series", "top");
+        container.appendChild(createSection("📺 Séries em Alta (Stremio / Cinemeta)", series, false));
+      }
+
+      focusFirstElement();
     }
 
-    el.viewport.addEventListener('scroll', () => {
-      if (!state.scrollTicking) {
-        requestAnimationFrame(() => {
-          renderVirtualWindow();
-          state.scrollTicking = false;
-        });
-        state.scrollTicking = true;
+    function createSection(titleText, items, isPortal) {
+      const wrapper = document.createElement("section");
+      const h2 = document.createElement("h2");
+      h2.className = "section-title";
+      h2.textContent = titleText;
+      wrapper.appendChild(h2);
+
+      const grid = document.createElement("div");
+      grid.className = "grid-cards";
+
+      if (!items.length) {
+        grid.innerHTML = `<p style="color:var(--muted);">Nenhum item encontrado.</p>`;
+      } else {
+        items.forEach((item) => grid.appendChild(renderCard(item, isPortal)));
       }
-    });
-
-    el.windowEl.addEventListener('click', (e) => {
-      const card = e.target.closest('.channel-card');
-      if (!card) return;
-      const idx = Number(card.dataset.vidx);
-      state.focusedIndex = idx;
-      openUnifiedItem(state.unifiedItems[idx], idx, 0);
-    });
-
-    function ensureVirtualIndexVisible(idx) {
-      const itemTop = idx * ROW_STRIDE;
-      const itemBottom = itemTop + ROW_STRIDE;
-      const viewTop = el.viewport.scrollTop;
-      const viewBottom = viewTop + el.viewport.clientHeight;
-      if (itemTop < viewTop) el.viewport.scrollTop = itemTop;
-      else if (itemBottom > viewBottom) el.viewport.scrollTop = itemBottom - el.viewport.clientHeight + 12;
-      renderVirtualWindow();
+      wrapper.appendChild(grid);
+      return wrapper;
     }
 
     /* =========================================================================
-       7. REPRODUÇÃO HÍBRIDA + FALLBACK AUTOMÁTICO VIA CLOUDFLARE WORKER
+       6. CONSULTA DE STREAMS E LEGENDAS NOS ADDONS BASE
        ========================================================================= */
-    function toYouTubeEmbed(url) {
-      try {
-        const u = new URL(url);
-        let videoId = '';
-        if (u.hostname.includes('youtu.be')) videoId = u.pathname.slice(1);
-        else if (u.pathname.startsWith('/watch')) videoId = u.searchParams.get('v');
-        else if (u.pathname.startsWith('/live/')) videoId = u.pathname.split('/live/')[1];
-        else if (u.pathname.startsWith('/embed/')) return `${url}${url.includes('?') ? '&' : '?'}autoplay=1`;
-        else if (u.pathname.includes('/channel/')) {
-          const chId = u.pathname.split('/channel/')[1].split('/')[0];
-          return `https://www.youtube.com/embed/live_stream?channel=${chId}&autoplay=1`;
-        }
-        return videoId ? `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0` : url;
-      } catch { return url; }
+    let currentDetailItem = null;
+
+    async function openStremioDetail(item) {
+      currentDetailItem = item;
+      const modal = document.getElementById("detailModal");
+      document.getElementById("detailTitle").textContent = item.name;
+      document.getElementById("detailMeta").textContent = `${item.type === "series" ? "Série" : "Filme"} • ID: ${item.id}`;
+      document.getElementById("detailOverview").textContent = item.description || "Buscando detalhes e fontes nos addons instalados...";
+
+      const epBar = document.getElementById("seasonEpisodeBar");
+      epBar.style.display = item.type === "series" ? "flex" : "none";
+
+      modal.classList.add("open");
+      await loadStreamsForItem(item);
     }
 
-    function resetStage() {
-      if (state.hlsInstance) { state.hlsInstance.destroy(); state.hlsInstance = null; }
-      if (state.dashInstance) { state.dashInstance.reset(); state.dashInstance = null; }
+    async function loadStreamsForItem(item) {
+      const container = document.getElementById("streamsContainer");
+      container.innerHTML = `<p style="color:var(--muted);">Consultando ${installedAddons.length} addons (Torrentio, MediaFusion, AIOStreams...)...</p>`;
 
-      el.video.pause();
-      el.video.removeAttribute('src');
-      el.video.load();
-      el.video.style.display = 'none';
+      const season = document.getElementById("seasonInput").value || 1;
+      const episode = document.getElementById("episodeInput").value || 1;
+      const videoId = item.type === "series" ? `${item.id}:${season}:${episode}` : item.id;
 
-      el.yt.src = 'about:blank';
-      el.yt.style.display = 'none';
+      // Filtra addons que declaram recurso "stream" (ou todos exceto Cinemeta/OpenSubtitles)
+      const streamAddons = installedAddons.filter((a) => {
+        const res = a.manifest.resources || [];
+        return res.includes("stream") || res.some((r) => r && r.name === "stream");
+      });
 
-      el.siteFrame.src = 'about:blank';
-      el.siteFrame.style.display = 'none';
+      const allStreams = [];
 
-      el.radioOverlay.classList.remove('active');
-      el.btnSandbox.style.display = 'none';
-      el.btnReloadSite.style.display = 'none';
-      el.btnExternalSite.style.display = 'none';
-      el.mediaOsdBottom.style.display = 'flex';
-    }
+      await Promise.all(
+        streamAddons.map(async (addon) => {
+          const base = addon.transportUrl.replace(/\/manifest\.json$/, "");
+          const streamEndpoint = `${base}/stream/${item.type}/${encodeURIComponent(videoId)}.json`;
+          try {
+            const res = await smartFetch(streamEndpoint, {}, 5500);
+            const data = await res.json();
+            (data.streams || []).slice(0, 8).forEach((s) => {
+              allStreams.push({
+                addonName: addon.manifest.name,
+                title: s.title || s.name || "Stream",
+                url: s.url || (s.infoHash ? `magnet:?xt=urn:btih:${s.infoHash}&dn=${encodeURIComponent(item.name)}` : ""),
+                isDirectHttp: Boolean(s.url && s.url.startsWith("http"))
+              });
+            });
+          } catch (err) {
+            console.warn(`Addon ${addon.manifest.name} sem resposta:`, err);
+          }
+        })
+      );
 
-    function openUnifiedItem(item, listIndex, streamIdx = 0) {
-      if (!item) return;
-      state.currentItem = item;
-      state.currentIndex = listIndex;
-      renderVirtualWindow();
-      revealOSD();
-
-      if (item.kind === 'stremio_media') {
-        resetStage();
-        el.mediaOsdBottom.style.display = 'none';
-        el.btnReloadSite.style.display = 'inline-block';
-        el.btnExternalSite.style.display = 'inline-block';
-        el.siteFrame.removeAttribute('sandbox');
-        el.siteFrame.style.display = 'block';
-        el.siteFrame.src = item.url;
-        el.npTitle.textContent = `${item.name} (${item.year || 'Stremio'})`;
-        el.npSub.textContent = 'Stremio Web • Instale os Addons em 🧩 Addons Stremio';
-        hideStatus();
+      container.innerHTML = "";
+      if (!allStreams.length) {
+        container.innerHTML = `<p style="color:var(--muted);">Nenhuma fonte retornada no momento. Verifique os addons em 🧩 Addons ou tente outro episódio.</p>`;
         return;
       }
 
-      if (item.kind === 'site') {
-        if (item.mode === 'external') {
-          adShield.nativeWindowOpen(item.url, '_blank', 'noopener,noreferrer');
+      allStreams.forEach((st) => {
+        const btn = document.createElement("button");
+        btn.className = "stream-item";
+        btn.setAttribute("data-focusable", "true");
+        btn.innerHTML = `
+          <div>
+            <div style="font-weight:700; color:var(--accent);">${st.addonName}</div>
+            <div style="font-size:0.9rem; white-space:pre-line;">${st.title}</div>
+          </div>
+          <span class="btn btn-primary">${st.isDirectHttp ? "▶ Reproduzir na TV" : "🧲 Abrir Link"}</span>
+        `;
+        btn.addEventListener("click", () => {
+          if (st.isDirectHttp) {
+            const streamType = st.url.includes(".m3u8") ? "hls" : "video";
+            openMediaPlayer(`${item.name} — ${st.addonName}`, st.url, streamType);
+          } else if (st.url) {
+            window.location.href = st.url;
+          }
+        });
+        container.appendChild(btn);
+      });
+
+      const firstBtn = container.querySelector("[data-focusable]");
+      if (firstBtn) firstBtn.focus();
+    }
+
+    /* =========================================================================
+       7. PLAYER HLS / VÍDEO / PORTAL WEB COM FALLBACK ANTI-CORS
+       ========================================================================= */
+    function openMediaPlayer(title, url, type = "hls", useProxyOverride = null) {
+      activeStreamUrl = url;
+      const overlay = document.getElementById("playerOverlay");
+      const video = document.getElementById("videoPlayer");
+      const iframe = document.getElementById("portalFrame");
+      document.getElementById("playerTitle").textContent = title;
+
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+
+      overlay.classList.add("open");
+
+      if (type === "portal") {
+        video.style.display = "none";
+        video.pause();
+        iframe.style.display = "block";
+        if (appConfig.omniShield) {
+          iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
+        } else {
+          iframe.removeAttribute("sandbox");
+        }
+        iframe.src = url;
+        document.getElementById("closePlayerBtn").focus();
+        return;
+      }
+
+      iframe.style.display = "none";
+      iframe.src = "about:blank";
+      video.style.display = "block";
+
+      const mustProxy = useProxyOverride !== null ? useProxyOverride : appConfig.proxyMode === "PROXY";
+      forceProxyCurrentStream = mustProxy;
+      const playbackUrl = mustProxy ? buildWorkerProxyUrl(url) : url;
+
+      if (type === "hls" && window.Hls && Hls.isSupported()) {
+        hlsInstance = new Hls({
+          enableWorker: true,
+          lowLatencyMode: true
+        });
+        hlsInstance.loadSource(playbackUrl);
+        hlsInstance.attachMedia(video);
+        hlsInstance.on(Hls.Events.ERROR, (event, data) => {
+          // Fallback automático para o Cloudflare Worker se falhar por CORS no modo AUTO
+          if (data.fatal && !forceProxyCurrentStream && appConfig.proxyMode === "AUTO") {
+            console.warn("[OmniStream] Falha direta HLS; ativando proxy Cloudflare Worker...");
+            openMediaPlayer(title, url, "hls", true);
+          }
+        });
+      } else {
+        video.src = playbackUrl;
+        video.onerror = () => {
+          if (!forceProxyCurrentStream && appConfig.proxyMode === "AUTO") {
+            openMediaPlayer(title, url, type, true);
+          }
+        };
+      }
+
+      document.getElementById("closePlayerBtn").focus();
+    }
+
+    function closeMediaPlayer() {
+      const overlay = document.getElementById("playerOverlay");
+      const video = document.getElementById("videoPlayer");
+      const iframe = document.getElementById("portalFrame");
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+      video.pause();
+      video.removeAttribute("src");
+      iframe.src = "about:blank";
+      overlay.classList.remove("open");
+      focusFirstElement();
+    }
+
+    /* =========================================================================
+       8. GERENCIADOR DE ADDONS & PAINEL ADMIN
+       ========================================================================= */
+    function renderAddonsManager() {
+      const list = document.getElementById("addonsManagerList");
+      list.innerHTML = "";
+      installedAddons.forEach((addon, index) => {
+        const row = document.createElement("div");
+        row.className = "addon-row";
+        row.innerHTML = `
+          <div>
+            <strong>${addon.manifest.name}</strong> <span style="color:var(--muted); font-size:0.85rem;">v${addon.manifest.version || "1.0"}</span>
+            <div style="font-size:0.8rem; color:var(--muted); word-break:break-all;">${addon.transportUrl}</div>
+          </div>
+          <button class="btn btn-danger" data-focusable data-remove-idx="${index}">Remover</button>
+        `;
+        row.querySelector("button").addEventListener("click", () => {
+          installedAddons.splice(index, 1);
+          localStorage.setItem(STORAGE_KEYS.ADDONS, JSON.stringify(installedAddons));
+          updateAddonsStatusUI();
+          renderAddonsManager();
+        });
+        list.appendChild(row);
+      });
+    }
+
+    /* =========================================================================
+       9. NAVEGAÇÃO ESPACIAL 2D PARA CONTROLE REMOTO (D-PAD SMART TV)
+       ========================================================================= */
+    function getVisibleFocusables() {
+      const openModal = document.querySelector(".player-overlay.open, .modal-backdrop.open");
+      const scope = openModal || document;
+      return Array.from(scope.querySelectorAll("[data-focusable], button, input, select")).filter(
+        (el) => !el.disabled && el.offsetParent !== null
+      );
+    }
+
+    function focusFirstElement() {
+      const items = getVisibleFocusables();
+      if (items.length) items[0].focus();
+    }
+
+    function moveSpatialFocus(direction) {
+      const items = getVisibleFocusables();
+      if (!items.length) return;
+      const current = document.activeElement;
+      if (!items.includes(current)) {
+        items[0].focus();
+        return;
+      }
+
+      const rect = current.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+
+      let best = null;
+      let bestScore = Infinity;
+
+      items.forEach((el) => {
+        if (el === current) return;
+        const r = el.getBoundingClientRect();
+        const tx = r.left + r.width / 2;
+        const ty = r.top + r.height / 2;
+        const dx = tx - cx;
+        const dy = ty - cy;
+
+        let valid = false;
+        if (direction === "ArrowRight" && dx > 12) valid = true;
+        if (direction === "ArrowLeft" && dx < -12) valid = true;
+        if (direction === "ArrowDown" && dy > 12) valid = true;
+        if (direction === "ArrowUp" && dy < -12) valid = true;
+
+        if (valid) {
+          const primary = (direction === "ArrowLeft" || direction === "ArrowRight") ? Math.abs(dx) : Math.abs(dy);
+          const secondary = (direction === "ArrowLeft" || direction === "ArrowRight") ? Math.abs(dy) : Math.abs(dx);
+          const score = primary + secondary * 2.5;
+          if (score < bestScore) {
+            bestScore = score;
+            best = el;
+          }
+        }
+      });
+
+      if (best) {
+        best.focus();
+        best.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        if (document.activeElement && document.activeElement.tagName === "INPUT" && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
           return;
         }
-        resetStage();
-        el.mediaOsdBottom.style.display = 'none';
-        el.btnSandbox.style.display = 'inline-block';
-        el.btnReloadSite.style.display = 'inline-block';
-        el.btnExternalSite.style.display = 'inline-block';
-
-        if (item.mode === 'sandbox') {
-          el.siteFrame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation');
-          el.btnSandbox.textContent = '🛡️ Sandbox: ON';
-          el.btnSandbox.classList.add('shield-active');
+        e.preventDefault();
+        moveSpatialFocus(e.key);
+      } else if (e.key === "Escape" || e.key === "Backspace") {
+        if (document.activeElement && ["INPUT", "SELECT"].includes(document.activeElement.tagName)) return;
+        if (document.getElementById("playerOverlay").classList.contains("open")) {
+          e.preventDefault();
+          closeMediaPlayer();
         } else {
-          el.siteFrame.removeAttribute('sandbox');
-          el.btnSandbox.textContent = '⚠️ Sandbox: OFF';
-          el.btnSandbox.classList.remove('shield-active');
-        }
-
-        el.siteFrame.style.display = 'block';
-        el.siteFrame.src = item.url;
-        el.npTitle.textContent = item.name;
-        el.npSub.textContent = `${item.url}`;
-        hideStatus();
-        return;
-      }
-
-      const stream = item.streams[streamIdx];
-      if (!stream) return;
-
-      resetStage();
-      state.currentStreamIdx = streamIdx;
-      el.npTitle.textContent = item.name;
-      el.npSub.textContent = `${item.country} • ${stream.type.toUpperCase()} • Fonte ${streamIdx + 1}/${item.streams.length}`;
-      el.btnSource.textContent = `🔄 Fonte (${streamIdx + 1}/${item.streams.length})`;
-
-      if (item.category === 'radio') {
-        el.radioOverlay.classList.add('active');
-        el.radioTitle.textContent = item.name;
-      }
-
-      const handleFailure = () => {
-        if (streamIdx + 1 < item.streams.length) {
-          showStatus(`Fonte ${streamIdx + 1} falhou. Tentando fonte ${streamIdx + 2}...`);
-          setTimeout(() => openUnifiedItem(item, listIndex, streamIdx + 1), 800);
-        } else {
-          showStatus('Stream indisponível ou bloqueado na origem.');
-        }
-      };
-
-      if (stream.type === 'youtube') {
-        el.yt.style.display = 'block';
-        el.yt.src = toYouTubeEmbed(stream.url);
-        hideStatus();
-        return;
-      }
-
-      el.video.style.display = 'block';
-
-      if (stream.type === 'hls' && window.Hls && Hls.isSupported()) {
-        const buildHlsUrl = (useProxy) => {
-          if (!useProxy || !state.corsProxy) return stream.url;
-          return `${state.corsProxy}?url=${encodeURIComponent(stream.url)}`;
-        };
-
-        const initialProxy = Boolean(state.corsProxy && state.proxyMode === 'always');
-
-        const startHls = (proxied) => {
-          if (state.hlsInstance) state.hlsInstance.destroy();
-          const hls = new Hls({ enableWorker: true, lowLatencyMode: true });
-          state.hlsInstance = hls;
-
-          hls.loadSource(buildHlsUrl(proxied));
-          hls.attachMedia(el.video);
-
-          hls.on(Hls.Events.MANIFEST_PARSED, () => {
-            hideStatus();
-            if (proxied) {
-              el.npSub.textContent = `${item.country} • HLS (Via Proxy CORS) • Fonte ${streamIdx + 1}/${item.streams.length}`;
-            }
-            el.video.play().catch(() => {});
-          });
-
-          hls.on(Hls.Events.ERROR, (_, data) => {
-            if (!data.fatal) return;
-
-            if (!proxied && state.corsProxy && state.proxyMode === 'auto') {
-              showStatus('CORS detectado. Reabrindo via Cloudflare Worker...');
-              startHls(true);
-              return;
-            }
-
-            handleFailure();
-          });
-        };
-
-        startHls(initialProxy);
-        return;
-      }
-
-      if (stream.type === 'dash' && window.dashjs) {
-        const player = dashjs.MediaPlayer().create();
-        state.dashInstance = player;
-        player.initialize(el.video, stream.url, true);
-        player.on(dashjs.MediaPlayer.events.ERROR, handleFailure);
-        hideStatus();
-        return;
-      }
-
-      el.video.src = stream.url;
-      el.video.onerror = handleFailure;
-      el.video.onloadeddata = () => hideStatus();
-      el.video.play().catch(() => {});
-    }
-
-    /* =========================================================================
-       8. NAVEGAÇÃO D-PAD & CONTROLE REMOTO QR CODE (HOST P2P)
-       ========================================================================= */
-    function handleDpadCommand(key) {
-      revealOSD();
-      const total = state.unifiedItems.length;
-
-      if (key === 'Escape' || key === 'Back') {
-        if (document.getElementById('admin-modal-backdrop').classList.contains('open')) return closeAdminPanel();
-        if (document.getElementById('qr-modal-backdrop').classList.contains('open')) return document.getElementById('qr-modal-backdrop').classList.remove('open');
-        if (el.addonsDrawer.classList.contains('open')) return el.addonsDrawer.classList.remove('open');
-        document.body.classList.toggle('cinema-mode');
-        return;
-      }
-
-      if (document.body.classList.contains('cinema-mode')) {
-        if (key === 'ArrowLeft' || key === 'Enter') {
-          document.body.classList.remove('cinema-mode');
-          ensureVirtualIndexVisible(state.focusedIndex);
-        }
-        return;
-      }
-
-      if (key === 'ArrowDown' && total > 0) {
-        state.focusedIndex = (state.focusedIndex + 1) % total;
-        ensureVirtualIndexVisible(state.focusedIndex);
-      } else if (key === 'ArrowUp' && total > 0) {
-        state.focusedIndex = (state.focusedIndex - 1 + total) % total;
-        ensureVirtualIndexVisible(state.focusedIndex);
-      } else if (key === 'Enter' && total > 0) {
-        openUnifiedItem(state.unifiedItems[state.focusedIndex], state.focusedIndex, 0);
-      } else if (key === 'ArrowRight') {
-        document.body.classList.add('cinema-mode');
-      }
-    }
-
-    document.addEventListener('keydown', (e) => {
-      const active = document.activeElement;
-      const isInput = active && (active.tagName === 'INPUT' || active.tagName === 'SELECT' || active.tagName === 'TEXTAREA');
-
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a') {
-        e.preventDefault();
-        return openAdminPanel();
-      }
-
-      if (e.key === 'Escape' || e.keyCode === 461 || e.keyCode === 10009) {
-        if (isInput) { active.blur(); return; }
-        e.preventDefault();
-        return handleDpadCommand('Escape');
-      }
-
-      if (isInput) return;
-
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.key)) {
-        e.preventDefault();
-        handleDpadCommand(e.key);
-      }
-    });
-
-    let hostPeer = null;
-    document.getElementById('btn-qr-remote').addEventListener('click', () => {
-      const modal = document.getElementById('qr-modal-backdrop');
-      const qrBox = document.getElementById('qrcode-canvas');
-      const label = document.getElementById('peer-id-label');
-      const warn = document.getElementById('qr-local-warning');
-
-      modal.classList.add('open');
-      warn.style.display = location.protocol === 'file:' ? 'block' : 'none';
-
-      if (hostPeer || !window.Peer) return;
-      const randomCode = 'omni-' + Math.random().toString(36).substring(2, 7);
-      hostPeer = new Peer(randomCode);
-
-      hostPeer.on('open', (id) => {
-        const remoteUrl = `${location.origin}${location.pathname}?remote=${encodeURIComponent(id)}`;
-        label.textContent = `Sessão P2P ativa: ${id}`;
-        qrBox.innerHTML = '';
-        if (window.QRCode) {
-          new QRCode(qrBox, { text: remoteUrl, width: 190, height: 190 });
-        }
-      });
-
-      hostPeer.on('connection', (conn) => {
-        showStatus('📱 Controle remoto pelo celular conectado!');
-        modal.classList.remove('open');
-        conn.on('data', (msg) => {
-          if (!msg || !msg.type) return;
-          if (msg.type === 'NAV') handleDpadCommand(msg.key);
-          if (msg.type === 'SEARCH') {
-            el.searchInput.value = msg.query || '';
-            state.searchQuery = msg.query || '';
-            document.body.classList.remove('cinema-mode');
-            runUnifiedSearch();
+          const openModal = document.querySelector(".modal-backdrop.open");
+          if (openModal) {
+            e.preventDefault();
+            openModal.classList.remove("open");
+            focusFirstElement();
           }
-          if (msg.type === 'OPEN_URL' && msg.url) {
-            const st = detectStreamType(msg.url);
-            if (st === 'hls' || st === 'dash' || st === 'youtube') {
-              openUnifiedItem({ kind: 'stream', id: 'qr-' + Date.now(), name: 'Link do Celular', country: 'QR', category: 'tv', streams: [{ url: msg.url, type: st }] }, -1, 0);
-            } else {
-              openUnifiedItem({ kind: 'site', id: 'qr-site-' + Date.now(), name: 'Portal do Celular', url: msg.url, mode: 'direct' }, -1, 0);
-            }
-          }
-          if (msg.type === 'MEDIA') {
-            if (msg.action === 'sidebar') document.body.classList.toggle('cinema-mode');
-            if (msg.action === 'playpause') { if (el.video.paused) el.video.play(); else el.video.pause(); }
-            if (msg.action === 'prev') document.getElementById('btn-prev').click();
-            if (msg.action === 'next') document.getElementById('btn-next').click();
-          }
-        });
-      });
-    });
-
-    document.getElementById('btn-close-qr').addEventListener('click', () => {
-      document.getElementById('qr-modal-backdrop').classList.remove('open');
+        }
+      }
     });
 
     /* =========================================================================
-       9. ADDONS STREMIO & ADMIN PANEL
+       10. EVENTOS DE INTERFACE E BOOT
        ========================================================================= */
-    function renderStremioAddonsDrawer() {
-      document.getElementById('stremio-addons-list').innerHTML = state.stremioAddons.map((ad, idx) => `
-        <div class="addon-card">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong style="font-size:0.84rem;">${escapeHtml(ad.name)}</strong>
-            <span class="engine-tag stremio">manifest</span>
-          </div>
-          <small style="color:var(--text-secondary); font-size:0.73rem;">${escapeHtml(ad.desc || ad.url)}</small>
-          <div style="display:flex; gap:6px;">
-            <button class="btn-primary" style="background:var(--stremio); padding:5px 9px; font-size:0.74rem;" onclick="copyAndOpenStremioAddon(${idx})">📋 Copiar + Abrir Addons</button>
-            <button class="btn-secondary" style="padding:5px 9px; font-size:0.74rem;" onclick="triggerStremioDeepLink(${idx})">⚡ App</button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    window.copyAndOpenStremioAddon = async (idx) => {
-      const addon = state.stremioAddons[idx];
-      if (!addon) return;
-      try { await navigator.clipboard.writeText(addon.url); showStatus(`"${addon.name}" copiado! Cole na barra de Addons.`); }
-      catch { prompt('Copie o link do Manifest:', addon.url); }
-      el.addonsDrawer.classList.remove('open');
-      openUnifiedItem({ kind: 'site', id: 'site-stremio-addons', name: 'Stremio Web — Addons', url: 'https://web.stremio.com/#/addons', mode: 'direct' }, -1, 0);
-    };
-
-    window.triggerStremioDeepLink = (idx) => {
-      const addon = state.stremioAddons[idx];
-      if (addon) window.location.href = addon.url.replace(/^https?:\/\//i, 'stremio://');
-    };
-
-    document.getElementById('btn-stremio-addons').addEventListener('click', () => { renderStremioAddonsDrawer(); el.addonsDrawer.classList.toggle('open'); });
-    document.getElementById('btn-close-addons').addEventListener('click', () => el.addonsDrawer.classList.remove('open'));
-    document.getElementById('btn-open-stremio-addons-page').addEventListener('click', () => {
-      el.addonsDrawer.classList.remove('open');
-      openUnifiedItem({ kind: 'site', id: 'site-stremio-addons', name: 'Stremio Web — Addons', url: 'https://web.stremio.com/#/addons', mode: 'direct' }, -1, 0);
-    });
-    document.getElementById('btn-copy-all-manifests').addEventListener('click', async () => {
-      await navigator.clipboard.writeText(state.stremioAddons.map(a => `${a.name}: ${a.url}`).join('\n')).catch(() => {});
-      showStatus('Todos os manifests copiados!');
+    document.getElementById("searchBtn").addEventListener("click", () => {
+      renderHome(document.getElementById("searchInput").value.trim());
     });
 
-    function persistAll() {
-      localStorage.setItem('omni_sites', JSON.stringify(state.sites));
-      localStorage.setItem('omni_stremio_addons', JSON.stringify(state.stremioAddons));
-      localStorage.setItem('omni_custom_streams', JSON.stringify(state.customStreams));
-      localStorage.setItem('omni_adblock_enabled', JSON.stringify(adShield.enabled));
-      localStorage.setItem('omni_adblock_rules', JSON.stringify(adShield.customRules));
-      localStorage.setItem('omni_admin_pin', state.adminPin);
-      localStorage.setItem('omni_tv_perf', JSON.stringify(state.perfMode));
-      localStorage.setItem('omni_cors_proxy', state.corsProxy);
-      localStorage.setItem('omni_proxy_mode', state.proxyMode);
-    }
-
-    function openAdminPanel() {
-      if (state.adminPin && prompt('PIN de Administrador:') !== state.adminPin) return showStatus('PIN incorreto.');
-      renderAdminLists();
-      document.getElementById('admin-modal-backdrop').classList.add('open');
-    }
-
-    function closeAdminPanel() {
-      document.getElementById('admin-modal-backdrop').classList.remove('open');
-      runUnifiedSearch();
-    }
-
-    function renderAdminLists() {
-      document.getElementById('admin-sites-list').innerHTML = state.sites.map((s, idx) => `
-        <div class="admin-item">
-          <div class="admin-item-meta"><strong>${escapeHtml(s.name)} <span class="engine-tag">${s.mode}</span></strong><small>${escapeHtml(s.url)}</small></div>
-          <button class="btn-danger" onclick="deleteSite(${idx})">Excluir</button>
-        </div>`).join('');
-
-      document.getElementById('admin-addons-list').innerHTML = state.stremioAddons.map((a, idx) => `
-        <div class="admin-item">
-          <div class="admin-item-meta"><strong>${escapeHtml(a.name)}</strong><small>${escapeHtml(a.url)}</small></div>
-          <button class="btn-danger" onclick="deleteAddon(${idx})">Excluir</button>
-        </div>`).join('');
-
-      document.getElementById('admin-streams-list').innerHTML = state.customStreams.map((c, idx) => `
-        <div class="admin-item">
-          <div class="admin-item-meta"><strong>${escapeHtml(c.name)}</strong><small>${escapeHtml(c.streams[0]?.url || '')}</small></div>
-          <button class="btn-danger" onclick="deleteCustomStream(${idx})">Excluir</button>
-        </div>`).join('') || '<small style="color:var(--text-secondary)">Nenhum canal M3U personalizado.</small>';
-
-      const btnMaster = document.getElementById('btn-toggle-adblock-master');
-      btnMaster.textContent = adShield.enabled ? '🛡️ AdBlock Nativo: ATIVADO' : '⚠️ AdBlock Nativo: DESATIVADO';
-      btnMaster.style.background = adShield.enabled ? 'var(--success)' : 'var(--danger)';
-
-      document.getElementById('custom-rules-tags').innerHTML = adShield.customRules.map((r, idx) => `
-        <span class="pill-btn shield" onclick="removeAdRule(${idx})">${escapeHtml(r)} ✕</span>`).join('');
-      document.getElementById('admin-pin-input').value = state.adminPin;
-      document.getElementById('cors-proxy-input').value = state.corsProxy;
-    }
-
-    window.deleteSite = (idx) => { state.sites.splice(idx, 1); persistAll(); renderAdminLists(); };
-    window.deleteAddon = (idx) => { state.stremioAddons.splice(idx, 1); persistAll(); renderAdminLists(); };
-    window.deleteCustomStream = (idx) => { state.customStreams.splice(idx, 1); persistAll(); renderAdminLists(); };
-    window.removeAdRule = (idx) => { adShield.customRules.splice(idx, 1); persistAll(); renderAdminLists(); };
-
-    document.getElementById('btn-save-site').addEventListener('click', () => {
-      const name = document.getElementById('site-name-input').value.trim();
-      let url = document.getElementById('site-url-input').value.trim();
-      const category = document.getElementById('site-cat-input').value.trim() || 'Web';
-      const mode = document.getElementById('site-mode-input').value;
-      if (!name || !url) return alert('Preencha nome e URL.');
-      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-      state.sites.unshift({ id: `site-${Date.now()}`, name, url, category, mode });
-      persistAll();
-      document.getElementById('site-name-input').value = '';
-      document.getElementById('site-url-input').value = '';
-      renderAdminLists();
+    document.getElementById("searchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") renderHome(e.target.value.trim());
     });
 
-    document.getElementById('btn-save-addon').addEventListener('click', () => {
-      const name = document.getElementById('addon-name-input').value.trim();
-      const url = document.getElementById('addon-url-input').value.trim();
-      if (!name || !url) return alert('Preencha nome e URL manifest.json.');
-      state.stremioAddons.unshift({ name, url, desc: 'Addon personalizado.' });
-      persistAll();
-      document.getElementById('addon-name-input').value = '';
-      document.getElementById('addon-url-input').value = '';
-      renderAdminLists();
-    });
-
-    function parseM3U(text) {
-      const lines = text.split(/\r?\n/);
-      const items = [];
-      let currentName = 'Stream IPTV';
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line) continue;
-        if (line.startsWith('#EXTINF:')) {
-          const commaIdx = line.lastIndexOf(',');
-          if (commaIdx !== -1) currentName = line.slice(commaIdx + 1).trim();
-        } else if (!line.startsWith('#') && /^https?:\/\//i.test(line)) {
-          items.push({ kind: 'stream', id: `custom-${Date.now()}-${items.length}`, name: currentName, country: 'CUSTOM', category: 'tv', streams: [{ url: line, type: detectStreamType(line) }] });
-          currentName = 'Stream IPTV';
-        }
-      }
-      return items;
-    }
-
-    document.getElementById('btn-save-stream').addEventListener('click', async () => {
-      const name = document.getElementById('stream-name-input').value.trim() || 'Canal Personalizado';
-      const url = document.getElementById('stream-url-input').value.trim();
-      const rawM3u = document.getElementById('m3u-raw-input').value.trim();
-      if (rawM3u) {
-        state.customStreams.unshift(...parseM3U(rawM3u));
-        document.getElementById('m3u-raw-input').value = '';
-      } else if (url) {
-        if (url.toLowerCase().endsWith('.m3u')) {
-          try {
-            let res = await nativeFetch(url);
-            if (!res.ok && state.corsProxy) {
-              res = await nativeFetch(`${state.corsProxy}?url=${encodeURIComponent(url)}`);
-            }
-            state.customStreams.unshift(...parseM3U(await res.text()));
-          } catch {
-            if (state.corsProxy) {
-              try {
-                const proxyRes = await nativeFetch(`${state.corsProxy}?url=${encodeURIComponent(url)}`);
-                state.customStreams.unshift(...parseM3U(await proxyRes.text()));
-              } catch {
-                return alert('Erro ao baixar .m3u mesmo via Proxy. Cole o conteúdo na caixa abaixo.');
-              }
-            } else {
-              return alert('Erro CORS ao baixar .m3u. Cole o conteúdo na caixa abaixo.');
-            }
-          }
-        } else {
-          state.customStreams.unshift({ kind: 'stream', id: `stream-${Date.now()}`, name, country: 'CUSTOM', category: 'tv', streams: [{ url, type: detectStreamType(url) }] });
-        }
-        document.getElementById('stream-name-input').value = '';
-        document.getElementById('stream-url-input').value = '';
-      }
-      persistAll();
-      renderAdminLists();
-    });
-
-    document.getElementById('btn-toggle-adblock-master').addEventListener('click', () => {
-      adShield.enabled = !adShield.enabled;
-      persistAll();
-      recordBlocked('CONFIG', adShield.enabled ? 'Ativado' : 'Desativado');
-      renderAdminLists();
-    });
-
-    document.getElementById('btn-save-proxy').addEventListener('click', () => {
-      const raw = document.getElementById('cors-proxy-input').value.trim().replace(/\/+$/, '');
-      state.corsProxy = raw;
-      persistAll();
-      updateProxyButtonUI();
-      showStatus(raw ? 'Cloudflare Worker atualizado com sucesso!' : 'Proxy CORS removido.');
-    });
-
-    document.getElementById('btn-add-ad-rule').addEventListener('click', () => {
-      const rule = document.getElementById('ad-rule-input').value.trim();
-      if (!rule) return;
-      adShield.customRules.push(rule);
-      document.getElementById('ad-rule-input').value = '';
-      persistAll();
-      renderAdminLists();
-    });
-
-    document.getElementById('btn-clear-ad-logs').addEventListener('click', () => { adShield.logs = []; adShield.blockedCount = 0; recordBlocked('RESET', 'Logs limpos'); });
-    document.getElementById('btn-save-pin').addEventListener('click', () => { state.adminPin = document.getElementById('admin-pin-input').value.trim(); persistAll(); alert('PIN atualizado.'); });
-    document.getElementById('btn-clear-idb').addEventListener('click', async () => { await OmniDB.clear(); state.memCache = {}; alert('Cache IndexedDB limpo!'); });
-
-    document.getElementById('btn-export-json').addEventListener('click', () => {
-      const payload = {
-        sites: state.sites,
-        stremioAddons: state.stremioAddons,
-        customStreams: state.customStreams,
-        corsProxy: state.corsProxy,
-        adblock: { enabled: adShield.enabled, customRules: adShield.customRules }
-      };
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
-      a.download = 'omnistream-backup.json';
-      a.click();
-    });
-
-    document.getElementById('input-import-json').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const data = JSON.parse(reader.result);
-          if (Array.isArray(data.sites)) state.sites = data.sites;
-          if (Array.isArray(data.stremioAddons)) state.stremioAddons = data.stremioAddons;
-          if (Array.isArray(data.customStreams)) state.customStreams = data.customStreams;
-          if (typeof data.corsProxy === 'string') state.corsProxy = data.corsProxy.replace(/\/+$/, '');
-          if (data.adblock) { adShield.enabled = Boolean(data.adblock.enabled); adShield.customRules = data.adblock.customRules || []; }
-          persistAll();
-          updateProxyButtonUI();
-          renderAdminLists();
-          alert('Backup restaurado!');
-        } catch { alert('JSON inválido.'); }
-      };
-      reader.readAsText(file);
-    });
-
-    document.getElementById('btn-reset-all').addEventListener('click', async () => {
-      if (!confirm('Restaurar configurações originais?')) return;
-      await OmniDB.clear();
-      localStorage.clear();
-      location.reload();
-    });
-
-    /* =========================================================================
-       10. CONTROLES GERAIS & INICIALIZAÇÃO
-       ========================================================================= */
-    el.searchInput.addEventListener('input', () => {
-      state.searchQuery = el.searchInput.value;
-      el.clearSearchBtn.style.display = state.searchQuery ? 'block' : 'none';
-      clearTimeout(state.searchDebounce);
-      state.searchDebounce = setTimeout(runUnifiedSearch, 280);
-    });
-
-    el.clearSearchBtn.addEventListener('click', () => {
-      el.searchInput.value = '';
-      state.searchQuery = '';
-      el.clearSearchBtn.style.display = 'none';
-      runUnifiedSearch();
-    });
-
-    el.typeFilter.addEventListener('change', () => { state.typeFilter = el.typeFilter.value; runUnifiedSearch(); });
-    el.countryFilter.addEventListener('change', () => { state.countryFilter = el.countryFilter.value; runUnifiedSearch(); });
-
-    document.querySelectorAll('.dock-btn[data-portal]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const found = state.sites.find(s => s.id === btn.dataset.portal);
-        if (found) openUnifiedItem({ ...found, kind: 'site' }, -1, 0);
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTab = btn.dataset.tab;
+        document.getElementById("searchInput").value = "";
+        renderHome();
       });
     });
 
-    document.querySelectorAll('.admin-tab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.admin-section').forEach(s => s.classList.remove('active'));
-        tab.classList.add('active');
-        document.getElementById(`admin-sec-${tab.dataset.adminTab}`).classList.add('active');
-      });
+    document.getElementById("btnShield").addEventListener("click", (e) => {
+      appConfig.omniShield = !appConfig.omniShield;
+      localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(appConfig));
+      e.target.textContent = `🛡️ OmniShield: ${appConfig.omniShield ? "ON" : "OFF"}`;
     });
 
-    document.getElementById('btn-perf-mode').addEventListener('click', () => {
-      state.perfMode = !state.perfMode;
-      applyPerfMode();
-      persistAll();
+    // Addons Modal
+    document.getElementById("btnAddons").addEventListener("click", () => {
+      renderAddonsManager();
+      document.getElementById("addonsModal").classList.add("open");
+      focusFirstElement();
     });
 
-    el.btnProxy.addEventListener('click', () => {
-      if (!state.corsProxy) {
-        openAdminPanel();
-        document.querySelector('.admin-tab[data-admin-tab="adblock"]').click();
-        return showStatus('Cole a URL do seu Cloudflare Worker no campo Proxy Anti-CORS.');
+    document.getElementById("closeAddonsBtn").addEventListener("click", () => {
+      document.getElementById("addonsModal").classList.remove("open");
+      focusFirstElement();
+    });
+
+    document.getElementById("installAddonBtn").addEventListener("click", async () => {
+      const input = document.getElementById("newAddonUrl");
+      if (!input.value.trim()) return;
+      try {
+        const addonObj = await fetchAddonManifest(input.value);
+        installedAddons = installedAddons.filter((a) => a.transportUrl !== addonObj.transportUrl);
+        installedAddons.push(addonObj);
+        localStorage.setItem(STORAGE_KEYS.ADDONS, JSON.stringify(installedAddons));
+        input.value = "";
+        updateAddonsStatusUI();
+        renderAddonsManager();
+      } catch (err) {
+        alert(err.message);
       }
-      const order = ['auto', 'always', 'off'];
-      state.proxyMode = order[(order.indexOf(state.proxyMode) + 1) % order.length];
-      persistAll();
-      updateProxyButtonUI();
-      if (state.currentItem?.kind === 'stream') {
-        openUnifiedItem(state.currentItem, state.currentIndex, state.currentStreamIdx);
+    });
+
+    document.getElementById("restoreBaseAddonsBtn").addEventListener("click", async () => {
+      await ensureBaseStremioAddons(true);
+      renderAddonsManager();
+    });
+
+    // Detail Modal
+    document.getElementById("closeDetailBtn").addEventListener("click", () => {
+      document.getElementById("detailModal").classList.remove("open");
+      focusFirstElement();
+    });
+
+    document.getElementById("reloadStreamsBtn").addEventListener("click", () => {
+      if (currentDetailItem) loadStreamsForItem(currentDetailItem);
+    });
+
+    // Admin Modal
+    document.getElementById("btnAdmin").addEventListener("click", () => {
+      document.getElementById("workerUrlInput").value = appConfig.workerUrl;
+      document.getElementById("proxyModeSelect").value = appConfig.proxyMode;
+      document.getElementById("adminModal").classList.add("open");
+      focusFirstElement();
+    });
+
+    document.getElementById("closeAdminBtn").addEventListener("click", () => {
+      document.getElementById("adminModal").classList.remove("open");
+      focusFirstElement();
+    });
+
+    document.getElementById("saveAdminBtn").addEventListener("click", () => {
+      appConfig.workerUrl = document.getElementById("workerUrlInput").value.trim() || DEFAULT_CONFIG.workerUrl;
+      appConfig.proxyMode = document.getElementById("proxyModeSelect").value;
+      localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(appConfig));
+      updateAddonsStatusUI();
+      document.getElementById("workerTestResult").textContent = "✅ Salvo!";
+    });
+
+    document.getElementById("testWorkerBtn").addEventListener("click", async () => {
+      const out = document.getElementById("workerTestResult");
+      out.textContent = "Testando...";
+      try {
+        const testUrl = buildWorkerProxyUrl("https://v3-cinemeta.strem.io/manifest.json");
+        const res = await fetch(testUrl);
+        out.textContent = res.ok ? "✅ Worker Online (HTTP 200)" : `⚠️ Erro HTTP ${res.status}`;
+      } catch {
+        out.textContent = "❌ Falha ao conectar no Worker";
       }
     });
 
-    document.getElementById('btn-open-admin').addEventListener('click', openAdminPanel);
-    document.getElementById('adblock-badge').addEventListener('click', () => { openAdminPanel(); document.querySelector('.admin-tab[data-admin-tab="adblock"]').click(); });
-    document.getElementById('btn-close-admin').addEventListener('click', closeAdminPanel);
-    document.getElementById('btn-toggle-sidebar').addEventListener('click', () => document.body.classList.toggle('cinema-mode'));
-
-    el.btnSandbox.addEventListener('click', () => {
-      if (!state.currentItem || state.currentItem.kind !== 'site') return;
-      state.currentItem.mode = state.currentItem.mode === 'sandbox' ? 'direct' : 'sandbox';
-      const idx = state.sites.findIndex(s => s.id === state.currentItem.id);
-      if (idx !== -1) { state.sites[idx].mode = state.currentItem.mode; persistAll(); }
-      openUnifiedItem(state.currentItem, state.currentIndex, 0);
+    document.getElementById("addCustomPortalBtn").addEventListener("click", () => {
+      const title = document.getElementById("customTitle").value.trim();
+      const url = document.getElementById("customUrl").value.trim();
+      const type = document.getElementById("customType").value;
+      if (!title || !url) return;
+      customPortals.unshift({ id: `custom_${Date.now()}`, title, subtitle: "Adicionado pelo Admin", type, url, icon: "⭐" });
+      localStorage.setItem(STORAGE_KEYS.PORTALS, JSON.stringify(customPortals));
+      document.getElementById("customTitle").value = "";
+      document.getElementById("customUrl").value = "";
+      renderHome();
     });
 
-    el.btnReloadSite.addEventListener('click', () => { if (state.currentItem?.url) el.siteFrame.src = state.currentItem.url; });
-    el.btnExternalSite.addEventListener('click', () => { if (state.currentItem?.url) adShield.nativeWindowOpen(state.currentItem.url, '_blank', 'noopener,noreferrer'); });
-
-    document.getElementById('btn-prev').addEventListener('click', () => {
-      if (!state.unifiedItems.length) return;
-      const prev = (state.currentIndex - 1 + state.unifiedItems.length) % state.unifiedItems.length;
-      openUnifiedItem(state.unifiedItems[prev], prev, 0);
+    // Player Controls
+    document.getElementById("closePlayerBtn").addEventListener("click", closeMediaPlayer);
+    document.getElementById("toggleProxyPlayerBtn").addEventListener("click", () => {
+      if (!activeStreamUrl) return;
+      const title = document.getElementById("playerTitle").textContent;
+      const type = activeStreamUrl.includes(".m3u8") ? "hls" : "video";
+      openMediaPlayer(title, activeStreamUrl, type, !forceProxyCurrentStream);
     });
 
-    document.getElementById('btn-next').addEventListener('click', () => {
-      if (!state.unifiedItems.length) return;
-      const next = (state.currentIndex + 1) % state.unifiedItems.length;
-      openUnifiedItem(state.unifiedItems[next], next, 0);
-    });
-
-    document.getElementById('btn-playpause').addEventListener('click', () => { if (el.video.paused) el.video.play(); else el.video.pause(); });
-    el.btnSource.addEventListener('click', () => {
-      if (!state.currentItem || state.currentItem.kind !== 'stream') return;
-      const nextSrc = (state.currentStreamIdx + 1) % state.currentItem.streams.length;
-      openUnifiedItem(state.currentItem, state.currentIndex, nextSrc);
-    });
-
-    document.getElementById('btn-fullscreen').addEventListener('click', () => {
-      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
-      else document.exitFullscreen().catch(() => {});
-    });
-
-    function revealOSD() {
-      el.stage.classList.remove('osd-hidden');
-      clearTimeout(state.osdTimer);
-      state.osdTimer = setTimeout(() => { if (state.currentItem) el.stage.classList.add('osd-hidden'); }, 4500);
-    }
-
-    document.addEventListener('mousemove', revealOSD);
-
-    function showStatus(msg) { el.status.textContent = msg; el.status.classList.add('visible'); }
-    function hideStatus() { el.status.classList.remove('visible'); }
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-    }
-
-    if (!remoteTargetPeerId) {
-      runUnifiedSearch().then(() => {
-        const stremioPortal = state.sites.find(s => s.id === 'site-stremio');
-        if (stremioPortal) openUnifiedItem({ ...stremioPortal, kind: 'site' }, 0, 0);
-      });
-    }
+    // Inicialização completa
+    (async function boot() {
+      initOmniShield();
+      document.getElementById("btnShield").textContent = `🛡️ OmniShield: ${appConfig.omniShield ? "ON" : "OFF"}`;
+      await ensureBaseStremioAddons(false);
+      await renderHome();
+    })();
   </script>
 </body>
 </html>
