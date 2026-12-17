@@ -36,7 +36,7 @@
       font-size: 18px;
     }
 
-    /* Modo Performance TV (60 FPS): remove blur pesado em hardware de TV */
+    /* Modo Performance TV (60 FPS): evita blur custoso em GPU de Smart TV */
     body.tv-perf * {
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
@@ -171,6 +171,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
       padding: 0.6rem 2rem;
       background: rgba(15, 23, 42, 0.7);
       font-size: 0.85rem;
@@ -230,6 +232,20 @@
       font-size: 2.2rem;
       font-weight: 800;
       background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      position: relative;
+    }
+
+    .worker-tag {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: rgba(34, 197, 94, 0.22);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      font-size: 0.68rem;
+      padding: 0.15rem 0.45rem;
+      border-radius: 6px;
+      font-weight: 700;
     }
 
     .card-body {
@@ -362,6 +378,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 0.75rem;
       padding: 0.75rem 1.5rem;
       background: #0b1120;
       border-bottom: 1px solid var(--border);
@@ -412,7 +429,7 @@
 
   <!-- Barra de Status do Proxy e Addons -->
   <div class="status-strip">
-    <div>Proxy Anti-CORS: <span id="proxyStatusText" class="pill-ok">AUTO (streamingdenoe.otavio-farah2324.workers.dev)</span></div>
+    <div>Proxy Anti-CORS & Frame Unlocker: <span id="proxyStatusText" class="pill-ok">AUTO (streamingdenoe.otavio-farah2324.workers.dev)</span></div>
     <div id="addonsLoadedList">Carregando addons base...</div>
   </div>
 
@@ -465,50 +482,53 @@
       </div>
 
       <div class="form-group">
-        <label for="workerUrlInput">URL do Cloudflare Worker (Proxy Anti-CORS)</label>
+        <label for="workerUrlInput">URL do Cloudflare Worker (Proxy Anti-CORS & Frame Unlocker)</label>
         <input id="workerUrlInput" data-focusable type="text" />
       </div>
 
       <div class="form-group">
         <label for="proxyModeSelect">Modo de Roteamento Anti-CORS</label>
         <select id="proxyModeSelect" data-focusable>
-          <option value="AUTO">AUTO (Tenta direto e usa Worker se houver bloqueio CORS)</option>
+          <option value="AUTO">AUTO (Tenta direto e usa Worker para desbloquear CORS/Iframe)</option>
           <option value="PROXY">FORÇAR PROXY (Sempre via Cloudflare Worker)</option>
           <option value="DIRECT">DIRETO (Sem proxy)</option>
         </select>
       </div>
 
-      <div style="display:flex; gap:0.75rem; margin-bottom:1.5rem;">
+      <div style="display:flex; gap:0.75rem; margin-bottom:1.5rem; flex-wrap:wrap;">
         <button id="saveAdminBtn" data-focusable class="btn btn-primary">Salvar Configurações</button>
         <button id="testWorkerBtn" data-focusable class="btn">Testar Conexão Worker</button>
+        <button id="resetPortalsBtn" data-focusable class="btn">↻ Restaurar Portais Padrão</button>
         <span id="workerTestResult" style="align-self:center; font-size:0.9rem;"></span>
       </div>
 
       <hr style="border-color: var(--border); margin: 1.25rem 0;" />
       <h3 style="margin-bottom:0.75rem;">Adicionar Portal Web ou Canal IPTV (.m3u8)</h3>
-      <div style="display:grid; grid-template-columns: 1fr 2fr 1fr auto; gap:0.6rem;">
+      <div style="display:grid; grid-template-columns: 1fr 2fr 1.2fr auto; gap:0.6rem;">
         <input id="customTitle" data-focusable type="text" placeholder="Nome (ex: Canal 1)" />
         <input id="customUrl" data-focusable type="text" placeholder="URL (.m3u8 ou https://...)" />
         <select id="customType" data-focusable>
+          <option value="portal_worker">Portal Web (Via Worker Anti-Bloqueio)</option>
+          <option value="portal_direct">Portal Web (Direto)</option>
           <option value="hls">Stream HLS (.m3u8)</option>
-          <option value="portal">Portal Web (Iframe)</option>
         </select>
         <button id="addCustomPortalBtn" data-focusable class="btn btn-primary">Adicionar</button>
       </div>
     </div>
   </div>
 
-  <!-- Player Fullscreen (HLS / Vídeo / Portal Web) -->
+  <!-- Player Fullscreen (HLS / Vídeo / Portal Web Desbloqueado) -->
   <div class="player-overlay" id="playerOverlay">
     <div class="player-bar">
-      <strong id="playerTitle">Reproduzindo</strong>
+      <strong id="playerTitle" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Reproduzindo</strong>
       <div style="display:flex; gap:0.6rem;">
-        <button id="toggleProxyPlayerBtn" data-focusable class="btn">Alternar Proxy Worker</button>
+        <button id="toggleProxyPlayerBtn" data-focusable class="btn">Proxy Worker: ON</button>
+        <button id="openCleanWindowBtn" data-focusable class="btn">↗ Janela Limpa</button>
         <button id="closePlayerBtn" data-focusable class="btn btn-danger">✕ Sair do Player</button>
       </div>
     </div>
-    <video id="videoPlayer" controls autoplay playsinline></video>
-    <iframe id="portalFrame" style="display:none;" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>
+    <video id="videoPlayer" controls autoplay playsinline crossorigin="anonymous"></video>
+    <iframe id="portalFrame" style="display:none;" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
   </div>
 
   <script>
@@ -588,29 +608,47 @@
     ];
 
     const DEFAULT_PORTALS = [
-      { id: "pluto", title: "Pluto TV Brasil", subtitle: "Canais Gratuitos Ao Vivo", type: "portal", url: "https://pluto.tv/br/live-tv", icon: "📡" },
-      { id: "famelack", title: "Famelack TV", subtitle: "Canais Globais & Abertos", type: "portal", url: "https://famelack.com", icon: "🌐" },
-      { id: "esportevip", title: "Esporte VIP", subtitle: "Transmissões Esportivas (OmniShield)", type: "portal", url: "https://esportevip.com", icon: "⚽" },
-      { id: "plex", title: "Plex Live TV", subtitle: "Canais & Filmes Free", type: "portal", url: "https://watch.plex.tv/live-tv", icon: "🎬" }
+      { id: "pluto", title: "Pluto TV Brasil", subtitle: "Canais Gratuitos Ao Vivo", type: "portal", url: "https://pluto.tv/br/live-tv", icon: "📡", useWorker: false },
+      { id: "famelack", title: "Famelack TV", subtitle: "Canais Globais & Abertos", type: "portal", url: "https://famelack.com", icon: "🌐", useWorker: true },
+      { id: "esportevip", title: "Esporte VIP", subtitle: "Transmissões Esportivas (Anti-Bloqueio)", type: "portal", url: "https://esportevip.com", icon: "⚽", useWorker: true },
+      { id: "plex", title: "Plex Live TV", subtitle: "Canais & Filmes Free", type: "portal", url: "https://watch.plex.tv/live-tv", icon: "🎬", useWorker: false }
     ];
 
     let appConfig = { ...DEFAULT_CONFIG, ...JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG) || "{}") };
     let installedAddons = [];
-    let customPortals = JSON.parse(localStorage.getItem(STORAGE_KEYS.PORTALS) || "null") || [...DEFAULT_PORTALS];
+    let customPortals = loadAndMigratePortals();
     let currentTab = "all";
     let hlsInstance = null;
     let activeStreamUrl = "";
+    let activeStreamType = "hls";
     let forceProxyCurrentStream = false;
 
+    function loadAndMigratePortals() {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.PORTALS) || "null");
+      if (!saved || !Array.isArray(saved)) {
+        return [...DEFAULT_PORTALS];
+      }
+      // Garante que portais padrão com bloqueio de frame (esportevip/famelack) recebam useWorker: true
+      const workerDefaults = new Map(DEFAULT_PORTALS.map((p) => [p.id, p.useWorker]));
+      const migrated = saved.map((p) => {
+        if (workerDefaults.has(p.id) && p.useWorker === undefined) {
+          return { ...p, useWorker: workerDefaults.get(p.id) };
+        }
+        return p;
+      });
+      localStorage.setItem(STORAGE_KEYS.PORTALS, JSON.stringify(migrated));
+      return migrated;
+    }
+
     /* =========================================================================
-       2. MOTOR ANTI-CORS INTELIGENTE (CLOUDFLARE WORKER)
+       2. MOTOR ANTI-CORS & FRAME UNLOCKER (CLOUDFLARE WORKER)
        ========================================================================= */
     function buildWorkerProxyUrl(targetUrl) {
       const base = (appConfig.workerUrl || DEFAULT_CONFIG.workerUrl).replace(/\/+$/, "");
       return `${base}/?url=${encodeURIComponent(targetUrl)}`;
     }
 
-    async function smartFetch(targetUrl, options = {}, timeoutMs = 5000) {
+    async function smartFetch(targetUrl, options = {}, timeoutMs = 5500) {
       const mode = appConfig.proxyMode || "AUTO";
 
       const fetchWithTimeout = async (url) => {
@@ -675,16 +713,16 @@
     async function ensureBaseStremioAddons(forceReset = false) {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.ADDONS) || "[]");
 
-      // Se não for reset e já houver addons instalados além do Cinemeta, mantém
       if (!forceReset && saved.length >= BASE_STREMIO_ADDONS.length) {
         installedAddons = saved;
         updateAddonsStatusUI();
         return installedAddons;
       }
 
-      // Garante que todos os addons base sejam pré-carregados e mesclados sem duplicar
       const mergedMap = new Map();
-      saved.forEach((a) => mergedMap.set(a.transportUrl, a));
+      if (!forceReset) {
+        saved.forEach((a) => mergedMap.set(a.transportUrl, a));
+      }
 
       const results = await Promise.all(
         BASE_STREMIO_ADDONS.map((item) => fetchAddonManifest(item.url, item.fallback))
@@ -717,6 +755,11 @@
     function initOmniShield() {
       const originalOpen = window.open;
       window.open = function (...args) {
+        // Permite apenas abertura explícita via botão "Janela Limpa"
+        if (window.__allowCleanWindowOnce) {
+          window.__allowCleanWindowOnce = false;
+          return originalOpen.apply(window, args);
+        }
         if (appConfig.omniShield) {
           console.warn("[OmniShield] Popup bloqueado:", args[0]);
           return null;
@@ -750,14 +793,17 @@
       card.setAttribute("data-focusable", "true");
 
       if (isPortal) {
+        const badge = item.useWorker ? `<span class="worker-tag">WORKER</span>` : "";
         card.innerHTML = `
-          <div class="card-portal-banner">${item.icon || "📺"}</div>
+          <div class="card-portal-banner">${badge}${item.icon || "📺"}</div>
           <div class="card-body">
             <div class="card-title">${item.title}</div>
             <div class="card-sub">${item.subtitle || item.type.toUpperCase()}</div>
           </div>
         `;
-        card.addEventListener("click", () => openMediaPlayer(item.title, item.url, item.type));
+        card.addEventListener("click", () =>
+          openMediaPlayer(item.title, item.url, item.type, item.useWorker ?? null)
+        );
       } else {
         const poster = item.poster || "https://via.placeholder.com/300x450/1e293b/94a3b8?text=Sem+Capa";
         card.innerHTML = `
@@ -837,6 +883,7 @@
        6. CONSULTA DE STREAMS E LEGENDAS NOS ADDONS BASE
        ========================================================================= */
     let currentDetailItem = null;
+    let currentSubtitles = [];
 
     async function openStremioDetail(item) {
       currentDetailItem = item;
@@ -852,15 +899,38 @@
       await loadStreamsForItem(item);
     }
 
+    async function fetchSubtitlesForVideo(type, videoId) {
+      const subAddons = installedAddons.filter((a) => {
+        const res = a.manifest.resources || [];
+        return res.includes("subtitles") || res.some((r) => r && r.name === "subtitles");
+      });
+
+      const foundSubs = [];
+      await Promise.all(
+        subAddons.map(async (addon) => {
+          const base = addon.transportUrl.replace(/\/manifest\.json$/, "");
+          const endpoint = `${base}/subtitles/${type}/${encodeURIComponent(videoId)}.json`;
+          try {
+            const res = await smartFetch(endpoint, {}, 4000);
+            const data = await res.json();
+            (data.subtitles || [])
+              .filter((s) => ["por", "pob", "pt", "pt-br", "eng"].includes((s.lang || "").toLowerCase()))
+              .slice(0, 4)
+              .forEach((s) => foundSubs.push(s));
+          } catch {}
+        })
+      );
+      return foundSubs;
+    }
+
     async function loadStreamsForItem(item) {
       const container = document.getElementById("streamsContainer");
-      container.innerHTML = `<p style="color:var(--muted);">Consultando ${installedAddons.length} addons (Torrentio, MediaFusion, AIOStreams...)...</p>`;
+      container.innerHTML = `<p style="color:var(--muted);">Consultando ${installedAddons.length} addons (Torrentio, MediaFusion, AIOStreams, OpenSubtitles...)...</p>`;
 
       const season = document.getElementById("seasonInput").value || 1;
       const episode = document.getElementById("episodeInput").value || 1;
       const videoId = item.type === "series" ? `${item.id}:${season}:${episode}` : item.id;
 
-      // Filtra addons que declaram recurso "stream" (ou todos exceto Cinemeta/OpenSubtitles)
       const streamAddons = installedAddons.filter((a) => {
         const res = a.manifest.resources || [];
         return res.includes("stream") || res.some((r) => r && r.name === "stream");
@@ -868,26 +938,31 @@
 
       const allStreams = [];
 
-      await Promise.all(
-        streamAddons.map(async (addon) => {
-          const base = addon.transportUrl.replace(/\/manifest\.json$/, "");
-          const streamEndpoint = `${base}/stream/${item.type}/${encodeURIComponent(videoId)}.json`;
-          try {
-            const res = await smartFetch(streamEndpoint, {}, 5500);
-            const data = await res.json();
-            (data.streams || []).slice(0, 8).forEach((s) => {
-              allStreams.push({
-                addonName: addon.manifest.name,
-                title: s.title || s.name || "Stream",
-                url: s.url || (s.infoHash ? `magnet:?xt=urn:btih:${s.infoHash}&dn=${encodeURIComponent(item.name)}` : ""),
-                isDirectHttp: Boolean(s.url && s.url.startsWith("http"))
+      const [_, subs] = await Promise.all([
+        Promise.all(
+          streamAddons.map(async (addon) => {
+            const base = addon.transportUrl.replace(/\/manifest\.json$/, "");
+            const streamEndpoint = `${base}/stream/${item.type}/${encodeURIComponent(videoId)}.json`;
+            try {
+              const res = await smartFetch(streamEndpoint, {}, 5500);
+              const data = await res.json();
+              (data.streams || []).slice(0, 8).forEach((s) => {
+                allStreams.push({
+                  addonName: addon.manifest.name,
+                  title: s.title || s.name || "Stream",
+                  url: s.url || (s.infoHash ? `magnet:?xt=urn:btih:${s.infoHash}&dn=${encodeURIComponent(item.name)}` : ""),
+                  isDirectHttp: Boolean(s.url && s.url.startsWith("http"))
+                });
               });
-            });
-          } catch (err) {
-            console.warn(`Addon ${addon.manifest.name} sem resposta:`, err);
-          }
-        })
-      );
+            } catch (err) {
+              console.warn(`Addon ${addon.manifest.name} sem resposta:`, err);
+            }
+          })
+        ),
+        fetchSubtitlesForVideo(item.type, videoId)
+      ]);
+
+      currentSubtitles = subs;
 
       container.innerHTML = "";
       if (!allStreams.length) {
@@ -909,7 +984,7 @@
         btn.addEventListener("click", () => {
           if (st.isDirectHttp) {
             const streamType = st.url.includes(".m3u8") ? "hls" : "video";
-            openMediaPlayer(`${item.name} — ${st.addonName}`, st.url, streamType);
+            openMediaPlayer(`${item.name} — ${st.addonName}`, st.url, streamType, null, currentSubtitles);
           } else if (st.url) {
             window.location.href = st.url;
           }
@@ -922,13 +997,16 @@
     }
 
     /* =========================================================================
-       7. PLAYER HLS / VÍDEO / PORTAL WEB COM FALLBACK ANTI-CORS
+       7. PLAYER HLS / VÍDEO / PORTAL WEB DESBLOQUEADO VIA CLOUDFLARE WORKER
        ========================================================================= */
-    function openMediaPlayer(title, url, type = "hls", useProxyOverride = null) {
+    function openMediaPlayer(title, url, type = "hls", useProxyOverride = null, subtitles = []) {
       activeStreamUrl = url;
+      activeStreamType = type;
+
       const overlay = document.getElementById("playerOverlay");
       const video = document.getElementById("videoPlayer");
       const iframe = document.getElementById("portalFrame");
+      const proxyBtn = document.getElementById("toggleProxyPlayerBtn");
       document.getElementById("playerTitle").textContent = title;
 
       if (hlsInstance) {
@@ -936,18 +1014,41 @@
         hlsInstance = null;
       }
 
+      // Limpa faixas de legenda anteriores
+      Array.from(video.querySelectorAll("track")).forEach((t) => t.remove());
+
       overlay.classList.add("open");
+
+      const mustProxy =
+        useProxyOverride !== null
+          ? useProxyOverride
+          : appConfig.proxyMode === "PROXY";
+
+      forceProxyCurrentStream = mustProxy;
+      proxyBtn.textContent = mustProxy ? "Proxy Worker: ON" : "Proxy Worker: OFF";
 
       if (type === "portal") {
         video.style.display = "none";
         video.pause();
         iframe.style.display = "block";
-        if (appConfig.omniShield) {
-          iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
-        } else {
+
+        if (mustProxy && appConfig.proxyMode !== "DIRECT") {
+          // O Worker remove X-Frame-Options/CSP e injeta bloqueador de popups no HTML
           iframe.removeAttribute("sandbox");
+          iframe.src = buildWorkerProxyUrl(url);
+        } else {
+          // Carregamento direto (usa sandbox apenas se o OmniShield estiver ativo)
+          if (appConfig.omniShield) {
+            iframe.setAttribute(
+              "sandbox",
+              "allow-scripts allow-same-origin allow-forms allow-presentation"
+            );
+          } else {
+            iframe.removeAttribute("sandbox");
+          }
+          iframe.src = url;
         }
-        iframe.src = url;
+
         document.getElementById("closePlayerBtn").focus();
         return;
       }
@@ -956,8 +1057,18 @@
       iframe.src = "about:blank";
       video.style.display = "block";
 
-      const mustProxy = useProxyOverride !== null ? useProxyOverride : appConfig.proxyMode === "PROXY";
-      forceProxyCurrentStream = mustProxy;
+      // Anexa legendas do OpenSubtitles v3 via proxy anti-CORS
+      subtitles.forEach((sub, idx) => {
+        if (!sub.url) return;
+        const track = document.createElement("track");
+        track.kind = "subtitles";
+        track.label = `${(sub.lang || "SUB").toUpperCase()} #${idx + 1}`;
+        track.srclang = (sub.lang || "pt").slice(0, 2).toLowerCase();
+        track.src = buildWorkerProxyUrl(sub.url);
+        if (idx === 0) track.default = true;
+        video.appendChild(track);
+      });
+
       const playbackUrl = mustProxy ? buildWorkerProxyUrl(url) : url;
 
       if (type === "hls" && window.Hls && Hls.isSupported()) {
@@ -968,17 +1079,16 @@
         hlsInstance.loadSource(playbackUrl);
         hlsInstance.attachMedia(video);
         hlsInstance.on(Hls.Events.ERROR, (event, data) => {
-          // Fallback automático para o Cloudflare Worker se falhar por CORS no modo AUTO
           if (data.fatal && !forceProxyCurrentStream && appConfig.proxyMode === "AUTO") {
             console.warn("[OmniStream] Falha direta HLS; ativando proxy Cloudflare Worker...");
-            openMediaPlayer(title, url, "hls", true);
+            openMediaPlayer(title, url, "hls", true, subtitles);
           }
         });
       } else {
         video.src = playbackUrl;
         video.onerror = () => {
           if (!forceProxyCurrentStream && appConfig.proxyMode === "AUTO") {
-            openMediaPlayer(title, url, type, true);
+            openMediaPlayer(title, url, type, true, subtitles);
           }
         };
       }
@@ -1216,12 +1326,31 @@
       }
     });
 
+    document.getElementById("resetPortalsBtn").addEventListener("click", () => {
+      customPortals = [...DEFAULT_PORTALS];
+      localStorage.setItem(STORAGE_KEYS.PORTALS, JSON.stringify(customPortals));
+      document.getElementById("workerTestResult").textContent = "✅ Portais restaurados!";
+      renderHome();
+    });
+
     document.getElementById("addCustomPortalBtn").addEventListener("click", () => {
       const title = document.getElementById("customTitle").value.trim();
       const url = document.getElementById("customUrl").value.trim();
-      const type = document.getElementById("customType").value;
+      const mode = document.getElementById("customType").value;
       if (!title || !url) return;
-      customPortals.unshift({ id: `custom_${Date.now()}`, title, subtitle: "Adicionado pelo Admin", type, url, icon: "⭐" });
+
+      const isHls = mode === "hls";
+      const useWorker = mode === "portal_worker";
+
+      customPortals.unshift({
+        id: `custom_${Date.now()}`,
+        title,
+        subtitle: useWorker ? "Portal Web (Anti-Bloqueio)" : isHls ? "Stream HLS" : "Portal Web",
+        type: isHls ? "hls" : "portal",
+        url,
+        icon: isHls ? "📡" : "⭐",
+        useWorker
+      });
       localStorage.setItem(STORAGE_KEYS.PORTALS, JSON.stringify(customPortals));
       document.getElementById("customTitle").value = "";
       document.getElementById("customUrl").value = "";
@@ -1230,11 +1359,17 @@
 
     // Player Controls
     document.getElementById("closePlayerBtn").addEventListener("click", closeMediaPlayer);
+
     document.getElementById("toggleProxyPlayerBtn").addEventListener("click", () => {
       if (!activeStreamUrl) return;
       const title = document.getElementById("playerTitle").textContent;
-      const type = activeStreamUrl.includes(".m3u8") ? "hls" : "video";
-      openMediaPlayer(title, activeStreamUrl, type, !forceProxyCurrentStream);
+      openMediaPlayer(title, activeStreamUrl, activeStreamType, !forceProxyCurrentStream, currentSubtitles);
+    });
+
+    document.getElementById("openCleanWindowBtn").addEventListener("click", () => {
+      if (!activeStreamUrl) return;
+      window.__allowCleanWindowOnce = true;
+      window.open(activeStreamUrl, "_blank", "noopener,noreferrer");
     });
 
     // Inicialização completa
