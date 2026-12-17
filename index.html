@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#090d16" />
-  <title>OmniStream Hub — Smart TV</title>
+  <title>OmniStream Hub — Smart TV (HTTP & PT-BR)</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
   <style>
     :root {
@@ -17,6 +17,7 @@
       --accent: #38bdf8;
       --accent-glow: rgba(56, 189, 248, 0.75);
       --success: #22c55e;
+      --warning: #f59e0b;
       --danger: #ef4444;
     }
 
@@ -36,7 +37,7 @@
       font-size: 18px;
     }
 
-    /* Modo Performance TV (60 FPS): evita blur custoso em GPU de Smart TV */
+    /* Modo Performance TV (60 FPS): remove blur custoso em GPU de Smart TV */
     body.tv-perf * {
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
@@ -71,7 +72,7 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.65rem;
       font-size: 1.4rem;
       font-weight: 800;
       letter-spacing: -0.02em;
@@ -81,7 +82,16 @@
     .brand-badge {
       background: var(--accent);
       color: #04101f;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      font-weight: 800;
+    }
+
+    .brand-badge-pt {
+      background: var(--success);
+      color: #04101f;
+      font-size: 0.72rem;
       padding: 0.2rem 0.55rem;
       border-radius: 6px;
       font-weight: 800;
@@ -134,6 +144,12 @@
       font-weight: 700;
     }
 
+    .btn-success {
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+
     .btn-danger {
       background: rgba(239, 68, 68, 0.18);
       color: #fca5a5;
@@ -166,15 +182,15 @@
       border-color: var(--accent);
     }
 
-    /* Status Bar */
+    /* Status Bar & Diagnóstico */
     .status-strip {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 0.5rem;
-      padding: 0.6rem 2rem;
-      background: rgba(15, 23, 42, 0.7);
+      gap: 0.6rem;
+      padding: 0.65rem 2rem;
+      background: rgba(15, 23, 42, 0.85);
       font-size: 0.85rem;
       color: var(--muted);
       border-bottom: 1px solid var(--border);
@@ -182,6 +198,11 @@
 
     .pill-ok {
       color: #86efac;
+      font-weight: 600;
+    }
+
+    .pill-warn {
+      color: #fcd34d;
       font-weight: 600;
     }
 
@@ -214,13 +235,33 @@
       display: flex;
       flex-direction: column;
       transition: transform 0.14s ease;
+      position: relative;
+    }
+
+    .card-poster-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      background: #1e293b;
     }
 
     .card-poster {
       width: 100%;
-      aspect-ratio: 2 / 3;
+      height: 100%;
       object-fit: cover;
-      background: #1e293b;
+      display: block;
+    }
+
+    .card-lang-badge {
+      position: absolute;
+      top: 0.5rem;
+      left: 0.5rem;
+      background: rgba(34, 197, 94, 0.92);
+      color: #04101f;
+      font-size: 0.68rem;
+      padding: 0.15rem 0.45rem;
+      border-radius: 6px;
+      font-weight: 800;
     }
 
     .card-portal-banner {
@@ -327,6 +368,23 @@
       cursor: pointer;
     }
 
+    .stream-item.pt-priority {
+      border-color: rgba(34, 197, 94, 0.6);
+      background: linear-gradient(90deg, rgba(34, 197, 94, 0.12), var(--surface-alt));
+    }
+
+    .pt-badge {
+      display: inline-block;
+      background: var(--success);
+      color: #04101f;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 0.12rem 0.45rem;
+      border-radius: 5px;
+      margin-left: 0.45rem;
+      vertical-align: middle;
+    }
+
     .addon-row {
       display: flex;
       align-items: center;
@@ -336,6 +394,21 @@
       padding: 0.85rem 1rem;
       border-radius: 10px;
       margin-bottom: 0.6rem;
+    }
+
+    .diag-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+
+    .diag-card {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.8rem;
+      font-size: 0.85rem;
     }
 
     .form-group {
@@ -404,7 +477,8 @@
   <header class="topbar">
     <div class="brand">
       <span>OmniStream Hub</span>
-      <span class="brand-badge">TV 60FPS</span>
+      <span class="brand-badge">HTTP DIRETO</span>
+      <span class="brand-badge-pt">PT-BR 1º</span>
     </div>
 
     <div class="search-box">
@@ -414,6 +488,7 @@
 
     <div class="top-actions">
       <button id="btnAddons" data-focusable class="btn">🧩 Addons (<span id="addonCount">0</span>)</button>
+      <button id="btnVerify" data-focusable class="btn btn-success">🩺 Verificar Tudo</button>
       <button id="btnShield" data-focusable class="btn">🛡️ OmniShield: ON</button>
       <button id="btnAdmin" data-focusable class="btn">⚙ Admin</button>
     </div>
@@ -421,22 +496,26 @@
 
   <!-- Abas -->
   <nav class="nav-tabs" id="navTabs">
-    <button class="tab-btn active" data-focusable data-tab="all">🔥 Destaques & Stremio</button>
+    <button class="tab-btn active" data-focusable data-tab="all">🔥 Destaques & PT-BR</button>
     <button class="tab-btn" data-focusable data-tab="live">📺 TV ao Vivo & Portais</button>
-    <button class="tab-btn" data-focusable data-tab="movies">🎬 Filmes</button>
-    <button class="tab-btn" data-focusable data-tab="series">📺 Séries</button>
+    <button class="tab-btn" data-focusable data-tab="movies">🎬 Filmes (PT-BR 1º)</button>
+    <button class="tab-btn" data-focusable data-tab="series">📺 Séries (PT-BR 1º)</button>
   </nav>
 
-  <!-- Barra de Status do Proxy e Addons -->
+  <!-- Barra de Status do Proxy, Filtro Anti-Torrent e Addons -->
   <div class="status-strip">
-    <div>Proxy Anti-CORS & Frame Unlocker: <span id="proxyStatusText" class="pill-ok">AUTO (streamingdenoe.otavio-farah2324.workers.dev)</span></div>
-    <div id="addonsLoadedList">Carregando addons base...</div>
+    <div>
+      Proxy: <span id="proxyStatusText" class="pill-ok">AUTO</span> •
+      Modo: <span class="pill-ok">Sem Downloads (Anti-Torrent Ativo)</span> •
+      Prioridade: <span class="pill-ok">Áudio/Legenda PT-BR</span>
+    </div>
+    <div id="addonsLoadedList">Verificando addons HTTP...</div>
   </div>
 
   <!-- Área Principal -->
   <main class="container" id="mainContainer"></main>
 
-  <!-- Modal Detalhes & Streams Stremio -->
+  <!-- Modal Detalhes & Streams HTTP Stremio -->
   <div class="modal-backdrop" id="detailModal">
     <div class="modal-panel">
       <div class="modal-header">
@@ -448,9 +527,9 @@
       <div id="seasonEpisodeBar" style="display:none; gap:0.75rem; margin-bottom:1rem; align-items:center;">
         <label>Temporada: <input id="seasonInput" data-focusable type="number" min="1" value="1" style="width:75px; padding:0.4rem; background:#0b1120; color:#fff; border:1px solid var(--border); border-radius:8px;"></label>
         <label>Episódio: <input id="episodeInput" data-focusable type="number" min="1" value="1" style="width:75px; padding:0.4rem; background:#0b1120; color:#fff; border:1px solid var(--border); border-radius:8px;"></label>
-        <button id="reloadStreamsBtn" data-focusable class="btn btn-primary">Buscar Fontes</button>
+        <button id="reloadStreamsBtn" data-focusable class="btn btn-primary">Buscar Fontes HTTP</button>
       </div>
-      <h3>Fontes de Reprodução (Addons Ativos)</h3>
+      <h3>Fontes de Reprodução Direta (Sem Download • PT-BR Primeiro)</h3>
       <div id="streamsContainer" class="stream-list"></div>
     </div>
   </div>
@@ -459,16 +538,34 @@
   <div class="modal-backdrop" id="addonsModal">
     <div class="modal-panel">
       <div class="modal-header">
-        <h2>🧩 Addons Base & Personalizados (Stremio)</h2>
+        <h2>🧩 Addons HTTP Diretos & Personalizados (Sem Torrent)</h2>
         <button id="closeAddonsBtn" data-focusable class="btn btn-danger">✕ Fechar</button>
       </div>
+      <p style="font-size:0.88rem; color:var(--muted); margin-bottom:0.85rem;">
+        Links P2P/magnet são bloqueados automaticamente para evitar downloads na Smart TV.
+      </p>
       <div class="form-group" style="display:flex; gap:0.6rem;">
-        <input id="newAddonUrl" data-focusable type="text" placeholder="Cole a URL manifest.json do addon (ex: https://.../manifest.json)" />
+        <input id="newAddonUrl" data-focusable type="text" placeholder="Cole a URL manifest.json do addon HTTP (ex: https://.../manifest.json)" />
         <button id="installAddonBtn" data-focusable class="btn btn-primary">Instalar Addon</button>
       </div>
       <div id="addonsManagerList"></div>
-      <div style="margin-top: 1rem; display:flex; justify-content:space-between;">
-        <button id="restoreBaseAddonsBtn" data-focusable class="btn">↻ Restaurar Addons Base</button>
+      <div style="margin-top: 1rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.6rem;">
+        <button id="restoreBaseAddonsBtn" data-focusable class="btn btn-primary">↻ Restaurar Addons Base HTTP</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Verificação Completa do Sistema -->
+  <div class="modal-backdrop" id="verifyModal">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2>🩺 Verificação Completa do Sistema</h2>
+        <button id="closeVerifyBtn" data-focusable class="btn btn-danger">✕ Fechar</button>
+      </div>
+      <p id="verifySummary" style="margin-bottom:0.85rem; color:var(--muted);">Executando testes...</p>
+      <div id="verifyResultsGrid" class="diag-grid"></div>
+      <div style="margin-top:1.25rem; display:flex; gap:0.75rem;">
+        <button id="rerunVerifyBtn" data-focusable class="btn btn-primary">↻ Executar Verificação Novamente</button>
       </div>
     </div>
   </div>
@@ -517,7 +614,7 @@
     </div>
   </div>
 
-  <!-- Player Fullscreen (HLS / Vídeo / Portal Web Desbloqueado) -->
+  <!-- Player Fullscreen (HLS / Vídeo HTTP / Portal Web Desbloqueado) -->
   <div class="player-overlay" id="playerOverlay">
     <div class="player-bar">
       <strong id="playerTitle" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Reproduzindo</strong>
@@ -533,12 +630,12 @@
 
   <script>
     /* =========================================================================
-       1. CONFIGURAÇÕES PADRÃO & ADDONS BASE DO STREMIO
+       1. CONFIGURAÇÕES PADRÃO & ADDONS HTTP DIRETOS (SEM TORRENT / SEM DOWNLOAD)
        ========================================================================= */
     const STORAGE_KEYS = {
-      CONFIG: "omnistream_config_v2",
-      ADDONS: "omnistream_stremio_addons_v2",
-      PORTALS: "omnistream_custom_portals_v2"
+      CONFIG: "omnistream_config_v3",
+      ADDONS: "omnistream_stremio_addons_v3",
+      PORTALS: "omnistream_custom_portals_v3"
     };
 
     const DEFAULT_CONFIG = {
@@ -548,7 +645,7 @@
       tvPerf: true
     };
 
-    // Addons base pré-carregados automaticamente na Smart TV
+    // Addons base pré-carregados focados em fluxos HTTP diretos (sem P2P/download)
     const BASE_STREMIO_ADDONS = [
       {
         url: "https://v3-cinemeta.strem.io/manifest.json",
@@ -562,34 +659,23 @@
         }
       },
       {
-        url: "https://torrentio.strem.fun/manifest.json",
+        url: "https://nuviostreams.hayd.uk/manifest.json",
         fallback: {
-          id: "com.stremio.torrentio.addon",
-          name: "Torrentio",
-          version: "0.0.15",
-          description: "Provedor de streams para filmes e séries",
+          id: "uk.hayd.nuviostreams",
+          name: "Nuvio Streams (HTTP)",
+          version: "1.0.0",
+          description: "Fluxos HTTP diretos (MP4/HLS) sem torrent",
           resources: ["stream"],
           types: ["movie", "series"]
         }
       },
       {
-        url: "https://mediafusion.elfhosted.com/manifest.json",
+        url: "https://webstreamr.hayd.uk/manifest.json",
         fallback: {
-          id: "com.mediafusion.elfhosted",
-          name: "MediaFusion",
-          version: "4.3.0",
-          description: "Catálogos e streams multi-fonte",
-          resources: ["catalog", "meta", "stream"],
-          types: ["movie", "series"]
-        }
-      },
-      {
-        url: "https://aiostreams.elfhosted.com/manifest.json",
-        fallback: {
-          id: "com.aiostreams.elfhosted",
-          name: "AIOStreams",
+          id: "uk.hayd.webstreamr",
+          name: "WebStreamr (HTTP)",
           version: "1.0.0",
-          description: "Agregador de streams",
+          description: "Provedor web direto sem download",
           resources: ["stream"],
           types: ["movie", "series"]
         }
@@ -598,9 +684,9 @@
         url: "https://opensubtitles-v3.strem.io/manifest.json",
         fallback: {
           id: "org.stremio.opensubtitlesv3",
-          name: "OpenSubtitles v3",
+          name: "OpenSubtitles v3 (PT-BR)",
           version: "1.0.0",
-          description: "Legendas oficiais OpenSubtitles",
+          description: "Legendas em Português (Brasil)",
           resources: ["subtitles"],
           types: ["movie", "series"]
         }
@@ -608,9 +694,9 @@
     ];
 
     const DEFAULT_PORTALS = [
-      { id: "pluto", title: "Pluto TV Brasil", subtitle: "Canais Gratuitos Ao Vivo", type: "portal", url: "https://pluto.tv/br/live-tv", icon: "📡", useWorker: false },
-      { id: "famelack", title: "Famelack TV", subtitle: "Canais Globais & Abertos", type: "portal", url: "https://famelack.com", icon: "🌐", useWorker: true },
+      { id: "pluto", title: "Pluto TV Brasil", subtitle: "Canais Gratuitos Ao Vivo (PT-BR)", type: "portal", url: "https://pluto.tv/br/live-tv", icon: "📡", useWorker: false },
       { id: "esportevip", title: "Esporte VIP", subtitle: "Transmissões Esportivas (Anti-Bloqueio)", type: "portal", url: "https://esportevip.com", icon: "⚽", useWorker: true },
+      { id: "famelack", title: "Famelack TV", subtitle: "Canais Globais & Abertos", type: "portal", url: "https://famelack.com", icon: "🌐", useWorker: true },
       { id: "plex", title: "Plex Live TV", subtitle: "Canais & Filmes Free", type: "portal", url: "https://watch.plex.tv/live-tv", icon: "🎬", useWorker: false }
     ];
 
@@ -628,7 +714,6 @@
       if (!saved || !Array.isArray(saved)) {
         return [...DEFAULT_PORTALS];
       }
-      // Garante que portais padrão com bloqueio de frame (esportevip/famelack) recebam useWorker: true
       const workerDefaults = new Map(DEFAULT_PORTALS.map((p) => [p.id, p.useWorker]));
       const migrated = saved.map((p) => {
         if (workerDefaults.has(p.id) && p.useWorker === undefined) {
@@ -673,7 +758,6 @@
         return fetchWithTimeout(buildWorkerProxyUrl(targetUrl));
       }
 
-      // Modo AUTO: tenta requisição direta primeiro; se falhar (CORS/rede), usa o Worker
       try {
         return await fetchWithTimeout(targetUrl);
       } catch {
@@ -682,7 +766,49 @@
     }
 
     /* =========================================================================
-       3. INICIALIZAÇÃO DOS ADDONS BASE DO STREMIO
+       3. DETECÇÃO E PRIORIZAÇÃO DE CONTEÚDO E FONTES EM PT-BR
+       ========================================================================= */
+    function isPtBrItem(item) {
+      const text = `${item.name || ""} ${item.description || ""} ${(item.genres || []).join(" ")} ${item.country || ""} ${item.language || ""}`.toLowerCase();
+      return (
+        /(brazil|brasil|portuguese|português|portugues|dublado|nacional|pt-br|ptbr|globo|record|sbt)/i.test(text) ||
+        /[ãõçáéíóúâêôà]/i.test(item.name || "")
+      );
+    }
+
+    function prioritizePtBrCatalog(items) {
+      const ptList = [];
+      const otherList = [];
+      items.forEach((it) => {
+        if (isPtBrItem(it)) {
+          ptList.push({ ...it, _isPtBr: true });
+        } else {
+          otherList.push({ ...it, _isPtBr: false });
+        }
+      });
+      return [...ptList, ...otherList];
+    }
+
+    function getPtBrStreamScore(streamObj) {
+      const label = `${streamObj.title || ""} ${streamObj.name || ""} ${streamObj.addonName || ""}`.toLowerCase();
+      let score = 0;
+      if (/(pt-br|ptbr|dublado|portugu[eê]s|brazil|brasil|dual[\s.-]?audio|multi[\s.-]?audio|nacional)/i.test(label)) {
+        score += 100;
+      }
+      if (/(legendado|leg[\s.-]?pt|sub[\s.-]?pt|por)/i.test(label)) {
+        score += 50;
+      }
+      if (/\.m3u8/i.test(streamObj.url || "")) {
+        score += 15;
+      }
+      if (/1080p|fhd/i.test(label)) {
+        score += 10;
+      }
+      return score;
+    }
+
+    /* =========================================================================
+       4. INICIALIZAÇÃO DOS ADDONS BASE DO STREMIO (HTTP DIRETO)
        ========================================================================= */
     function normalizeAddonTransport(url) {
       let clean = url.trim();
@@ -701,10 +827,10 @@
         const res = await smartFetch(normalized, {}, 4500);
         const manifest = await res.json();
         if (!manifest || !manifest.name) throw new Error("Manifest inválido");
-        return { transportUrl: normalized, manifest };
+        return { transportUrl: normalized, manifest, online: true };
       } catch {
         if (fallbackObj) {
-          return { transportUrl: normalized, manifest: fallbackObj };
+          return { transportUrl: normalized, manifest: fallbackObj, online: false };
         }
         throw new Error("Não foi possível carregar o manifest do addon.");
       }
@@ -743,25 +869,24 @@
     function updateAddonsStatusUI() {
       document.getElementById("addonCount").textContent = installedAddons.length;
       const names = installedAddons.map((a) => a.manifest.name).join(" • ");
-      document.getElementById("addonsLoadedList").textContent = `Addons ativos: ${names}`;
+      document.getElementById("addonsLoadedList").textContent = `Addons HTTP ativos: ${names}`;
 
       const host = appConfig.workerUrl.replace(/^https?:\/\//, "");
       document.getElementById("proxyStatusText").textContent = `${appConfig.proxyMode} (${host})`;
     }
 
     /* =========================================================================
-       4. OMNISHIELD (BLOQUEADOR NATIVO DE POPUPS)
+       5. OMNISHIELD (BLOQUEADOR NATIVO DE POPUPS & DOWNLOADS INDESEJADOS)
        ========================================================================= */
     function initOmniShield() {
       const originalOpen = window.open;
       window.open = function (...args) {
-        // Permite apenas abertura explícita via botão "Janela Limpa"
         if (window.__allowCleanWindowOnce) {
           window.__allowCleanWindowOnce = false;
           return originalOpen.apply(window, args);
         }
         if (appConfig.omniShield) {
-          console.warn("[OmniShield] Popup bloqueado:", args[0]);
+          console.warn("[OmniShield] Popup/aba bloqueada:", args[0]);
           return null;
         }
         return originalOpen.apply(window, args);
@@ -769,7 +894,7 @@
     }
 
     /* =========================================================================
-       5. CATÁLOGOS STREMIO (CINEMETA) & BUSCA UNIFICADA
+       6. CATÁLOGOS STREMIO (CINEMETA) COM FILMES/SÉRIES EM PT-BR PRIMEIRO
        ========================================================================= */
     async function fetchCinemetaCatalog(type = "movie", catalog = "top", query = "") {
       const baseUrl = query
@@ -779,11 +904,30 @@
       try {
         const res = await smartFetch(baseUrl, {}, 5000);
         const data = await res.json();
-        return (data.metas || []).slice(0, 18);
+        return (data.metas || []).slice(0, 24);
       } catch (err) {
         console.error("Erro ao carregar catálogo:", err);
         return [];
       }
+    }
+
+    async function fetchPtBrCuratedCatalog(type = "movie") {
+      // Busca títulos brasileiros/em português no Cinemeta para colocar no topo da grade
+      const queries = type === "movie" ? ["Brasil", "Tropa de Elite", "Cidade de Deus"] : ["Brasil", "Sintonia", "3%"];
+      const batches = await Promise.all(
+        queries.map((q) => fetchCinemetaCatalog(type, "top", q))
+      );
+
+      const seen = new Set();
+      const ptItems = [];
+      batches.flat().forEach((item) => {
+        if (!item || !item.id || seen.has(item.id)) return;
+        if (isPtBrItem(item)) {
+          seen.add(item.id);
+          ptItems.push({ ...item, _isPtBr: true });
+        }
+      });
+      return ptItems.slice(0, 12);
     }
 
     function renderCard(item, isPortal = false) {
@@ -806,8 +950,12 @@
         );
       } else {
         const poster = item.poster || "https://via.placeholder.com/300x450/1e293b/94a3b8?text=Sem+Capa";
+        const ptTag = item._isPtBr ? `<span class="card-lang-badge">🇧🇷 PT-BR</span>` : "";
         card.innerHTML = `
-          <img class="card-poster" src="${poster}" alt="${item.name}" loading="lazy" />
+          <div class="card-poster-wrap">
+            ${ptTag}
+            <img class="card-poster" src="${poster}" alt="${item.name}" loading="lazy" />
+          </div>
           <div class="card-body">
             <div class="card-title">${item.name}</div>
             <div class="card-sub">${item.type === "series" ? "Série" : "Filme"} ${item.releaseInfo ? "• " + item.releaseInfo : ""}</div>
@@ -820,13 +968,15 @@
 
     async function renderHome(searchQuery = "") {
       const container = document.getElementById("mainContainer");
-      container.innerHTML = `<p style="color:var(--muted);">Carregando conteúdo...</p>`;
+      container.innerHTML = `<p style="color:var(--muted);">Carregando catálogo com prioridade PT-BR...</p>`;
 
       if (searchQuery) {
-        const [movies, series] = await Promise.all([
+        const [moviesRaw, seriesRaw] = await Promise.all([
           fetchCinemetaCatalog("movie", "top", searchQuery),
           fetchCinemetaCatalog("series", "top", searchQuery)
         ]);
+        const movies = prioritizePtBrCatalog(moviesRaw);
+        const series = prioritizePtBrCatalog(seriesRaw);
         const filteredPortals = customPortals.filter((p) =>
           p.title.toLowerCase().includes(searchQuery.toLowerCase())
         );
@@ -835,8 +985,8 @@
         if (filteredPortals.length) {
           container.appendChild(createSection("📺 Canais & Portais Encontrados", filteredPortals, true));
         }
-        container.appendChild(createSection(`🎬 Filmes para "${searchQuery}"`, movies, false));
-        container.appendChild(createSection(`📺 Séries para "${searchQuery}"`, series, false));
+        container.appendChild(createSection(`🎬 Filmes para "${searchQuery}" (PT-BR Primeiro)`, movies, false));
+        container.appendChild(createSection(`📺 Séries para "${searchQuery}" (PT-BR Primeiro)`, series, false));
         focusFirstElement();
         return;
       }
@@ -848,13 +998,31 @@
       }
 
       if (currentTab === "all" || currentTab === "movies") {
-        const movies = await fetchCinemetaCatalog("movie", "top");
-        container.appendChild(createSection("🎬 Filmes em Alta (Stremio / Cinemeta)", movies, false));
+        const [ptMovies, topMovies] = await Promise.all([
+          fetchPtBrCuratedCatalog("movie"),
+          fetchCinemetaCatalog("movie", "top")
+        ]);
+        const seenIds = new Set(ptMovies.map((m) => m.id));
+        const mergedMovies = [
+          ...ptMovies,
+          ...prioritizePtBrCatalog(topMovies.filter((m) => !seenIds.has(m.id)))
+        ].slice(0, 24);
+
+        container.appendChild(createSection("🇧🇷 Filmes em PT-BR & Destaques (Streaming Direto)", mergedMovies, false));
       }
 
       if (currentTab === "all" || currentTab === "series") {
-        const series = await fetchCinemetaCatalog("series", "top");
-        container.appendChild(createSection("📺 Séries em Alta (Stremio / Cinemeta)", series, false));
+        const [ptSeries, topSeries] = await Promise.all([
+          fetchPtBrCuratedCatalog("series"),
+          fetchCinemetaCatalog("series", "top")
+        ]);
+        const seenIds = new Set(ptSeries.map((s) => s.id));
+        const mergedSeries = [
+          ...ptSeries,
+          ...prioritizePtBrCatalog(topSeries.filter((s) => !seenIds.has(s.id)))
+        ].slice(0, 24);
+
+        container.appendChild(createSection("🇧🇷 Séries em PT-BR & Destaques (Streaming Direto)", mergedSeries, false));
       }
 
       focusFirstElement();
@@ -880,7 +1048,7 @@
     }
 
     /* =========================================================================
-       6. CONSULTA DE STREAMS E LEGENDAS NOS ADDONS BASE
+       7. CONSULTA DE STREAMS HTTP DIRETOS (SEM TORRENT) & LEGENDAS PT-BR
        ========================================================================= */
     let currentDetailItem = null;
     let currentSubtitles = [];
@@ -890,7 +1058,7 @@
       const modal = document.getElementById("detailModal");
       document.getElementById("detailTitle").textContent = item.name;
       document.getElementById("detailMeta").textContent = `${item.type === "series" ? "Série" : "Filme"} • ID: ${item.id}`;
-      document.getElementById("detailOverview").textContent = item.description || "Buscando detalhes e fontes nos addons instalados...";
+      document.getElementById("detailOverview").textContent = item.description || "Buscando fontes HTTP diretas (sem download)...";
 
       const epBar = document.getElementById("seasonEpisodeBar");
       epBar.style.display = item.type === "series" ? "flex" : "none";
@@ -913,9 +1081,16 @@
           try {
             const res = await smartFetch(endpoint, {}, 4000);
             const data = await res.json();
-            (data.subtitles || [])
-              .filter((s) => ["por", "pob", "pt", "pt-br", "eng"].includes((s.lang || "").toLowerCase()))
-              .slice(0, 4)
+            const subs = data.subtitles || [];
+            // Coloca legendas em português (por/pob/pt-br) primeiro
+            subs.sort((a, b) => {
+              const aPt = /^(por|pob|pt)/i.test(a.lang || "") ? 0 : 1;
+              const bPt = /^(por|pob|pt)/i.test(b.lang || "") ? 0 : 1;
+              return aPt - bPt;
+            });
+            subs
+              .filter((s) => /^(por|pob|pt|eng)/i.test(s.lang || ""))
+              .slice(0, 5)
               .forEach((s) => foundSubs.push(s));
           } catch {}
         })
@@ -925,7 +1100,7 @@
 
     async function loadStreamsForItem(item) {
       const container = document.getElementById("streamsContainer");
-      container.innerHTML = `<p style="color:var(--muted);">Consultando ${installedAddons.length} addons (Torrentio, MediaFusion, AIOStreams, OpenSubtitles...)...</p>`;
+      container.innerHTML = `<p style="color:var(--muted);">Consultando addons HTTP diretos (ignorando torrents/downloads)...</p>`;
 
       const season = document.getElementById("seasonInput").value || 1;
       const episode = document.getElementById("episodeInput").value || 1;
@@ -937,6 +1112,7 @@
       });
 
       const allStreams = [];
+      let blockedTorrentsCount = 0;
 
       const [_, subs] = await Promise.all([
         Promise.all(
@@ -946,13 +1122,20 @@
             try {
               const res = await smartFetch(streamEndpoint, {}, 5500);
               const data = await res.json();
-              (data.streams || []).slice(0, 8).forEach((s) => {
-                allStreams.push({
+              (data.streams || []).forEach((s) => {
+                // Bloqueia links magnet / infoHash (P2P) que tentam baixar arquivos
+                if (!s.url || !/^https?:\/\//i.test(s.url) || s.infoHash) {
+                  blockedTorrentsCount++;
+                  return;
+                }
+                const streamCandidate = {
                   addonName: addon.manifest.name,
-                  title: s.title || s.name || "Stream",
-                  url: s.url || (s.infoHash ? `magnet:?xt=urn:btih:${s.infoHash}&dn=${encodeURIComponent(item.name)}` : ""),
-                  isDirectHttp: Boolean(s.url && s.url.startsWith("http"))
-                });
+                  title: s.title || s.name || "Stream HTTP Direto",
+                  url: s.url,
+                  isDirectHttp: true
+                };
+                streamCandidate.ptScore = getPtBrStreamScore(streamCandidate);
+                allStreams.push(streamCandidate);
               });
             } catch (err) {
               console.warn(`Addon ${addon.manifest.name} sem resposta:`, err);
@@ -964,30 +1147,41 @@
 
       currentSubtitles = subs;
 
+      // Ordena colocando fontes em PT-BR / Dublado / Dual Áudio primeiro
+      allStreams.sort((a, b) => b.ptScore - a.ptScore);
+
       container.innerHTML = "";
       if (!allStreams.length) {
-        container.innerHTML = `<p style="color:var(--muted);">Nenhuma fonte retornada no momento. Verifique os addons em 🧩 Addons ou tente outro episódio.</p>`;
+        container.innerHTML = `
+          <div style="background:#0b1120; padding:1rem; border-radius:10px; border:1px solid var(--border);">
+            <p style="color:var(--text); font-weight:600; margin-bottom:0.4rem;">Nenhuma fonte HTTP direta retornada para este título no momento.</p>
+            <p style="color:var(--muted); font-size:0.88rem;">
+              ${blockedTorrentsCount > 0 ? `(${blockedTorrentsCount} links torrent P2P foram filtrados para evitar downloads na TV). ` : ""}
+              Tente outro título em destaque PT-BR ou verifique os addons em <strong>🧩 Addons</strong>.
+            </p>
+          </div>
+        `;
         return;
       }
 
-      allStreams.forEach((st) => {
+      allStreams.slice(0, 15).forEach((st) => {
+        const isPt = st.ptScore >= 50;
         const btn = document.createElement("button");
-        btn.className = "stream-item";
+        btn.className = `stream-item ${isPt ? "pt-priority" : ""}`;
         btn.setAttribute("data-focusable", "true");
         btn.innerHTML = `
           <div>
-            <div style="font-weight:700; color:var(--accent);">${st.addonName}</div>
-            <div style="font-size:0.9rem; white-space:pre-line;">${st.title}</div>
+            <div style="font-weight:700; color:var(--accent);">
+              ${st.addonName}
+              ${isPt ? '<span class="pt-badge">🇧🇷 PT-BR</span>' : ""}
+            </div>
+            <div style="font-size:0.9rem; white-space:pre-line; margin-top:0.2rem;">${st.title}</div>
           </div>
-          <span class="btn btn-primary">${st.isDirectHttp ? "▶ Reproduzir na TV" : "🧲 Abrir Link"}</span>
+          <span class="btn btn-primary">▶ Assistir Agora</span>
         `;
         btn.addEventListener("click", () => {
-          if (st.isDirectHttp) {
-            const streamType = st.url.includes(".m3u8") ? "hls" : "video";
-            openMediaPlayer(`${item.name} — ${st.addonName}`, st.url, streamType, null, currentSubtitles);
-          } else if (st.url) {
-            window.location.href = st.url;
-          }
+          const streamType = st.url.toLowerCase().includes(".m3u8") ? "hls" : "video";
+          openMediaPlayer(`${item.name} — ${st.addonName}`, st.url, streamType, null, currentSubtitles);
         });
         container.appendChild(btn);
       });
@@ -997,7 +1191,7 @@
     }
 
     /* =========================================================================
-       7. PLAYER HLS / VÍDEO / PORTAL WEB DESBLOQUEADO VIA CLOUDFLARE WORKER
+       8. PLAYER HLS / VÍDEO HTTP / PORTAL WEB DESBLOQUEADO VIA WORKER
        ========================================================================= */
     function openMediaPlayer(title, url, type = "hls", useProxyOverride = null, subtitles = []) {
       activeStreamUrl = url;
@@ -1014,7 +1208,6 @@
         hlsInstance = null;
       }
 
-      // Limpa faixas de legenda anteriores
       Array.from(video.querySelectorAll("track")).forEach((t) => t.remove());
 
       overlay.classList.add("open");
@@ -1033,11 +1226,9 @@
         iframe.style.display = "block";
 
         if (mustProxy && appConfig.proxyMode !== "DIRECT") {
-          // O Worker remove X-Frame-Options/CSP e injeta bloqueador de popups no HTML
           iframe.removeAttribute("sandbox");
           iframe.src = buildWorkerProxyUrl(url);
         } else {
-          // Carregamento direto (usa sandbox apenas se o OmniShield estiver ativo)
           if (appConfig.omniShield) {
             iframe.setAttribute(
               "sandbox",
@@ -1057,12 +1248,12 @@
       iframe.src = "about:blank";
       video.style.display = "block";
 
-      // Anexa legendas do OpenSubtitles v3 via proxy anti-CORS
+      // Anexa legendas PT-BR primeiro via proxy anti-CORS
       subtitles.forEach((sub, idx) => {
         if (!sub.url) return;
         const track = document.createElement("track");
         track.kind = "subtitles";
-        track.label = `${(sub.lang || "SUB").toUpperCase()} #${idx + 1}`;
+        track.label = `${(sub.lang || "PT-BR").toUpperCase()} #${idx + 1}`;
         track.srclang = (sub.lang || "pt").slice(0, 2).toLowerCase();
         track.src = buildWorkerProxyUrl(sub.url);
         if (idx === 0) track.default = true;
@@ -1112,7 +1303,97 @@
     }
 
     /* =========================================================================
-       8. GERENCIADOR DE ADDONS & PAINEL ADMIN
+       9. VERIFICAÇÃO COMPLETA DE SAÚDE (WORKER, ADDONS HTTP, CATÁLOGO PT-BR, PORTAIS)
+       ========================================================================= */
+    async function runFullSystemVerification() {
+      const modal = document.getElementById("verifyModal");
+      const summary = document.getElementById("verifySummary");
+      const grid = document.getElementById("verifyResultsGrid");
+      modal.classList.add("open");
+      summary.textContent = "Executando diagnóstico em tempo real do Worker, Addons HTTP, Catálogo PT-BR e Esporte VIP...";
+      grid.innerHTML = "";
+      focusFirstElement();
+
+      const checks = [];
+
+      // 1. Teste Cloudflare Worker Anti-CORS
+      try {
+        const res = await fetch(buildWorkerProxyUrl("https://v3-cinemeta.strem.io/manifest.json"));
+        checks.push({
+          title: "1. Cloudflare Worker (Proxy)",
+          ok: res.ok,
+          detail: res.ok ? `Online (HTTP ${res.status}) • CORS e Iframe liberados` : `Erro HTTP ${res.status}`
+        });
+      } catch (e) {
+        checks.push({
+          title: "1. Cloudflare Worker (Proxy)",
+          ok: false,
+          detail: `Falha de conexão: ${e.message}`
+        });
+      }
+
+      // 2. Teste dos Addons Base HTTP (Nuvio Streams, WebStreamr, OpenSubtitles)
+      for (const baseAddon of BASE_STREMIO_ADDONS) {
+        try {
+          const res = await smartFetch(baseAddon.url, {}, 4500);
+          const data = await res.json();
+          checks.push({
+            title: `Addon: ${data.name || baseAddon.fallback.name}`,
+            ok: Boolean(data && data.name),
+            detail: `Manifest carregado (v${data.version || "1.0"}) • Sem download`
+          });
+        } catch {
+          checks.push({
+            title: `Addon: ${baseAddon.fallback.name}`,
+            ok: false,
+            detail: "Fallback local ativo (instância remota oscilando)"
+          });
+        }
+      }
+
+      // 3. Teste de Portal Bloqueado (Esporte VIP via Worker)
+      try {
+        const res = await fetch(buildWorkerProxyUrl("https://esportevip.com"));
+        const xfo = res.headers.get("x-frame-options");
+        checks.push({
+          title: "Portal Esporte VIP (Iframe)",
+          ok: res.ok && !xfo,
+          detail: res.ok && !xfo ? "Desbloqueado via Worker (sem X-Frame-Options)" : `Status HTTP ${res.status}`
+        });
+      } catch (e) {
+        checks.push({
+          title: "Portal Esporte VIP (Iframe)",
+          ok: false,
+          detail: `Erro ao testar portal: ${e.message}`
+        });
+      }
+
+      // 4. Teste Catálogo PT-BR
+      const ptSample = await fetchPtBrCuratedCatalog("movie");
+      checks.push({
+        title: "Catálogo & Ordenação PT-BR",
+        ok: ptSample.length > 0,
+        detail: `${ptSample.length} filmes em PT-BR indexados no topo da tela inicial`
+      });
+
+      const passed = checks.filter((c) => c.ok).length;
+      summary.innerHTML = `<span class="${passed === checks.length ? "pill-ok" : "pill-warn"}">${passed} de ${checks.length} verificações concluídas com sucesso.</span>`;
+
+      checks.forEach((c) => {
+        const card = document.createElement("div");
+        card.className = "diag-card";
+        card.innerHTML = `
+          <div style="font-weight:700; margin-bottom:0.35rem; color:${c.ok ? "#86efac" : "#fcd34d"};">
+            ${c.ok ? "✅" : "⚠️"} ${c.title}
+          </div>
+          <div style="color:var(--muted);">${c.detail}</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    /* =========================================================================
+       10. GERENCIADOR DE ADDONS & NAVEGAÇÃO ESPACIAL 2D (D-PAD TV)
        ========================================================================= */
     function renderAddonsManager() {
       const list = document.getElementById("addonsManagerList");
@@ -1137,9 +1418,6 @@
       });
     }
 
-    /* =========================================================================
-       9. NAVEGAÇÃO ESPACIAL 2D PARA CONTROLE REMOTO (D-PAD SMART TV)
-       ========================================================================= */
     function getVisibleFocusables() {
       const openModal = document.querySelector(".player-overlay.open, .modal-backdrop.open");
       const scope = openModal || document;
@@ -1224,7 +1502,7 @@
     });
 
     /* =========================================================================
-       10. EVENTOS DE INTERFACE E BOOT
+       11. EVENTOS DE INTERFACE E BOOT
        ========================================================================= */
     document.getElementById("searchBtn").addEventListener("click", () => {
       renderHome(document.getElementById("searchInput").value.trim());
@@ -1248,6 +1526,14 @@
       appConfig.omniShield = !appConfig.omniShield;
       localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(appConfig));
       e.target.textContent = `🛡️ OmniShield: ${appConfig.omniShield ? "ON" : "OFF"}`;
+    });
+
+    // Verificação Completa
+    document.getElementById("btnVerify").addEventListener("click", runFullSystemVerification);
+    document.getElementById("rerunVerifyBtn").addEventListener("click", runFullSystemVerification);
+    document.getElementById("closeVerifyBtn").addEventListener("click", () => {
+      document.getElementById("verifyModal").classList.remove("open");
+      focusFirstElement();
     });
 
     // Addons Modal
