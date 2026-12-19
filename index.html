@@ -451,7 +451,13 @@
         <input id="newAddonUrl" data-focusable type="text" aria-label="URL do manifest do addon" placeholder="https://.../manifest.json" />
         <button id="installAddonBtn" data-focusable class="btn btn-primary" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg><span>Instalar Addon</span></button>
       </div>
+      <div class="row" style="margin-bottom:0.5rem">
+        <button id="revalidateAddonsBtn" data-focusable class="btn btn-success" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"/></svg><span>Revalidar todos</span></button>
+        <button id="discoverAddonsBtn" data-focusable class="btn" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg><span>Descobrir addons HTTP (catálogo Stremio)</span></button>
+      </div>
       <div id="addonsManagerList"></div>
+      <pre id="addonProbeOutput" class="diag-detail mono" style="white-space:pre-wrap;display:none;margin:0.75rem 0;padding:0.75rem;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:var(--radius-md)" aria-live="polite"></pre>
+      <div id="discoverList"></div>
       <hr />
       <h3 style="font-size:1.05rem;margin-bottom:0.5rem">Torrent em HTTP via Debrid (recomendado para Smart TV)</h3>
       <p class="muted small" style="margin-bottom:0.75rem">Instala o Torrentio configurado com português primeiro e somente links em cache. O Debrid transforma torrents em links HTTP diretos, sem P2P no seu aparelho. A chave fica salva só neste navegador, dentro da URL do addon.</p>
@@ -973,7 +979,8 @@ const IPTV_SOURCES = [
 
 const TMDB_PT_URL = "https://94c8cb9f702d-tmdb-addon.baby-beamup.club/" + encodeURIComponent(JSON.stringify({ language: "pt-BR", provide_imdbId: "true" })) + "/manifest.json";
 const BASE_ADDONS = [
-  { role: "meta", url: TMDB_PT_URL, fallback: { id: "tmdb-addon", name: "TMDB (PT-BR)", version: "3.1.7", resources: ["catalog", "meta"], types: ["movie", "series"], idPrefixes: ["tmdb:", "tt"] } },
+  { role: "meta", url: TMDB_PT_URL, fallback: { id: "tmdb-addon", name: "TMDB (PT-BR)", version: "3.1.7", resources: ["catalog", "meta"], types: ["movie", "series"], idPrefixes: ["tmdb:", "tt"],
+    catalogs: ["movie", "series"].flatMap((t) => [{ id: "tmdb.top", type: t, extra: [{ name: "genre" }, { name: "skip" }] }, { id: "tmdb.trending", type: t }, { id: "tmdb.language", type: t, extra: [{ name: "genre", options: ["Portuguese"] }] }, { id: "tmdb.search", type: t, extra: [{ name: "search" }] }]) } },
   { role: "meta", url: "https://v3-cinemeta.strem.io/manifest.json", fallback: { id: "com.linvo.cinemeta", name: "Cinemeta", version: "3.0.0", resources: ["catalog", "meta"], types: ["movie", "series"], idPrefixes: ["tt"] } },
   { role: "stream", url: "https://nuviostreams.hayd.uk/manifest.json", fallback: { id: "nuvio.streams", name: "Nuvio Streams", version: "1.0.0", resources: ["stream"], types: ["movie", "series"], idPrefixes: ["tt", "tmdb:"] } },
   { role: "stream", url: "https://webstreamr.hayd.uk/manifest.json", fallback: { id: "webstreamr", name: "WebStreamr", version: "1.0.0", resources: ["stream"], types: ["movie", "series"], idPrefixes: ["tt", "tmdb:"] } },
@@ -1061,7 +1068,31 @@ async function timedFetch(url, options, ms) {
     const r = await fetch(url, { ...options, signal: c.signal });
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r;
+  } catch (e) {
+    if (e && e.name === "AbortError") throw new Error(`tempo esgotado (${Math.round(ms / 1000)}s)`);
+    if (e instanceof TypeError) throw new Error("sem resposta (bloqueio de CORS, DNS ou rede)");
+    throw e;
   } finally { clearTimeout(timer); }
+}
+
+async function getJsonFrom(url, ms) {
+  const r = await timedFetch(url, {}, ms);
+  try { return await r.json(); } catch { throw new Error("a resposta não é JSON"); }
+}
+
+/** JSON anti-CORS resiliente: direto e Worker correm em paralelo (Worker entra após 2,5 s ou assim que o direto falha). */
+async function raceJson(url, { directMs = 12000, workerMs = 20000, workerDelay = 2500 } = {}) {
+  const mode = state.config.proxyMode || "AUTO";
+  if (mode === "DIRECT") return getJsonFrom(url, directMs);
+  if (mode === "PROXY" || (location.protocol === "https:" && NOE.needsProxyForPage(url))) return getJsonFrom(viaWorker(url), workerMs);
+  return new Promise((resolve, reject) => {
+    const errs = []; let done = false, pending = 2, workerStarted = false, timer = null;
+    const ok = (v) => { if (!done) { done = true; clearTimeout(timer); resolve(v); } };
+    const fail = (label, e) => { errs.push(`${label}: ${e.message}`); if (--pending === 0 && !done) { clearTimeout(timer); reject(new Error(errs.join(" | "))); } };
+    const startWorker = () => { if (workerStarted) return; workerStarted = true; clearTimeout(timer); getJsonFrom(viaWorker(url), workerMs).then(ok, (e) => fail("Worker", e)); };
+    getJsonFrom(url, directMs).then(ok, (e) => { fail("direto", e); startWorker(); });
+    timer = setTimeout(startWorker, workerDelay);
+  });
 }
 
 /** AUTO: direto primeiro; Worker em caso de CORS/erro ou mixed-content (http:// em página https). */
@@ -1071,17 +1102,24 @@ async function smartFetch(url, options = {}, ms = 6000) {
   if (mode === "PROXY" || (location.protocol === "https:" && NOE.needsProxyForPage(url))) return timedFetch(viaWorker(url), options, ms * 2);
   try { return await timedFetch(url, options, ms); } catch { return timedFetch(viaWorker(url), options, ms * 2); }
 }
-async function fetchJson(url, ms) { return (await smartFetch(url, {}, ms)).json(); }
+async function fetchJson(url, ms = 8000) { return raceJson(url, { directMs: ms, workerMs: Math.round(ms * 1.8) }); }
 
 async function pingWorker() {
   const dot = $("workerDot"), txt = $("workerStatusText");
   try {
-    const r = await timedFetch(workerBase() + "/", {}, 6000);
-    const j = await r.json();
-    dot.className = "status-dot ok"; txt.textContent = "v" + (j.version || "?");
+    const j = await getJsonFrom(workerBase() + "/", 8000);
+    state.workerVersion = j.version || "";
+    if (!j.version || !/^7\./.test(j.version)) {
+      dot.className = "status-dot"; txt.textContent = "desatualizado";
+      if (!state.workerWarned) { state.workerWarned = true; toast("O Worker publicado é antigo. Faça o deploy do worker.js v7 (Admin > Testar Worker mostra a versão).", "warn"); }
+      return false;
+    }
+    dot.className = "status-dot ok"; txt.textContent = "v" + j.version;
     return true;
-  } catch {
+  } catch (err) {
+    state.workerVersion = "";
     dot.className = "status-dot err"; txt.textContent = "offline";
+    if (!state.workerWarned) { state.workerWarned = true; toast("Worker inacessível: " + err.message + ". Sem ele, addons sem CORS e HLS bloqueado não carregam.", "err"); }
     return false;
   }
 }
@@ -1105,30 +1143,63 @@ function addonSupports(addon, resource, type, id) {
 async function fetchManifest(url, fallback) {
   const transportUrl = NOE.normalizeManifestUrl(url);
   try {
-    const manifest = await fetchJson(transportUrl, 4500);
-    if (!manifest || !manifest.name) throw new Error("manifest inválido");
-    return { transportUrl, manifest, online: true };
+    const manifest = await raceJson(transportUrl, { directMs: 12000, workerMs: 20000 });
+    if (!manifest || !manifest.name) throw new Error("não é um manifest Stremio (sem name)");
+    return { transportUrl, manifest, online: true, assumed: false, lastError: "", status: "online" };
   } catch (err) {
-    if (fallback) return { transportUrl, manifest: fallback, online: false, assumed: true };
+    if (fallback) return { transportUrl, manifest: fallback, online: false, assumed: true, lastError: err.message, status: "offline" };
     throw new Error("Não foi possível carregar o manifest: " + err.message);
   }
 }
 
+const persistAddons = () => store.set(KEYS.ADDONS, state.addons);
+let onAddonsChanged = () => {};
+
+/** Revalida um addon em segundo plano sem descartar o manifest que já funcionou. */
+async function revalidateAddon(a) {
+  a.status = "verificando"; onAddonsChanged();
+  try {
+    const f = await fetchManifest(a.transportUrl);
+    Object.assign(a, { manifest: f.manifest, online: true, assumed: false, lastError: "", status: "online" });
+  } catch (err) {
+    a.online = false; a.status = "offline"; a.lastError = err.message.replace(/^Não foi possível carregar o manifest: /, "");
+  }
+  persistAddons(); updateCounters(); onAddonsChanged();
+}
+
+/** Monta a lista na hora (cache + manifest de reserva) e valida em paralelo, sem travar a interface. */
 async function initAddons({ force = false } = {}) {
   const saved = force ? [] : store.get(KEYS.ADDONS, []);
-  const byUrl = new Map(saved.map((a) => [a.transportUrl, a]));
-  const results = await Promise.all(BASE_ADDONS.map((b) => fetchManifest(b.url, b.fallback).then((a) => ({ ...a, base: true, role: b.role, needs: b.needs || null }))));
-  results.forEach((a) => byUrl.set(a.transportUrl, { ...(byUrl.get(a.transportUrl) || {}), ...a }));
-  // addons do usuário: revalida em segundo plano (não bloqueia a UI)
-  const custom = [...byUrl.values()].filter((a) => !a.base);
-  await Promise.all(custom.map(async (a) => { try { const f = await fetchManifest(a.transportUrl); byUrl.set(a.transportUrl, { ...a, ...f }); } catch { byUrl.set(a.transportUrl, { ...a, online: false }); } }));
+  const byUrl = new Map(saved.filter((a) => a && a.transportUrl && a.manifest).map((a) => [a.transportUrl, a]));
+  BASE_ADDONS.forEach((b) => {
+    const url = NOE.normalizeManifestUrl(b.url), prev = byUrl.get(url);
+    const real = prev && prev.manifest && !prev.assumed;
+    byUrl.set(url, { transportUrl: url, manifest: real ? prev.manifest : b.fallback, online: real ? !!prev.online : false, assumed: !real, base: true, role: b.role, needs: b.needs || null, status: "verificando", lastError: (prev && prev.lastError) || "" });
+  });
+  byUrl.forEach((a) => { if (!a.base) { a.status = "verificando"; } });
   state.addons = [...byUrl.values()];
-  store.set(KEYS.ADDONS, state.addons);
-  updateCounters();
+  updateCounters(); onAddonsChanged();
+  const jobs = state.addons.map((a) => revalidateAddon(a));
+  const metaJobs = state.addons.filter((a) => a.role === "meta").map((a, i) => jobs[state.addons.indexOf(a)]);
+  await Promise.race([Promise.all(metaJobs), sleep(7000)]);
+  persistAddons();
   return state.addons;
 }
 
-const tmdbAddon = () => state.addons.find((a) => a.online && /tmdb/i.test((a.manifest.id || "") + a.transportUrl));
+/** Lista addons HTTP de streams do catálogo comunitário da Stremio (URLs sempre atuais). */
+async function discoverAddons() {
+  const data = await raceJson("https://api.strem.io/addonscollection.json", { directMs: 15000, workerMs: 25000 });
+  const bridge = !!bridgeTemplateActive();
+  const have = new Set(state.addons.map((a) => a.transportUrl));
+  const pt = /pt-?br|brasil|brazil|portugu|dublad|legendad/i;
+  return (Array.isArray(data) ? data : []).filter((x) => x && x.manifest && x.transportUrl && !have.has(x.transportUrl)
+    && (x.manifest.resources || []).some((r) => (r.name || r) === "stream") && (x.manifest.types || []).some((t) => t === "movie" || t === "series")
+    && !(x.manifest.behaviorHints && x.manifest.behaviorHints.configurationRequired) && (bridge || !(x.manifest.behaviorHints && x.manifest.behaviorHints.p2p)))
+    .map((x) => ({ transportUrl: x.transportUrl, manifest: x.manifest, pt: pt.test(`${x.manifest.name} ${x.manifest.description || ""}`), p2p: !!(x.manifest.behaviorHints && x.manifest.behaviorHints.p2p) }))
+    .sort((a, b) => b.pt - a.pt).slice(0, 40);
+}
+
+const tmdbAddon = () => state.addons.find((a) => (a.online || (a.manifest.catalogs && a.manifest.catalogs.length)) && /tmdb/i.test((a.manifest.id || "") + a.transportUrl));
 const cinemeta = () => state.addons.find((a) => /cinemeta/i.test((a.manifest.id || "") + a.transportUrl));
 function updateCounters() {
   $("addonCount").textContent = state.addons.length;
@@ -1242,7 +1313,7 @@ async function fetchMeta(type, id) {
 /* ------------------------------------------------------------------ streams & legendas */
 async function fetchStreams(type, videoId) {
   const bridge = bridgeTemplateActive();
-  const addons = state.addons.filter((a) => (a.base ? true : a.online) && (a.needs !== "p2p" || bridge)).filter((a) => addonSupports(a, "stream", type, videoId));
+  const addons = state.addons.filter((a) => (a.needs !== "p2p" || bridge)).filter((a) => addonSupports(a, "stream", type, videoId));
   const all = []; let blocked = 0, bridged = 0; const reasons = {};
   await Promise.all(addons.map(async (addon) => {
     try {
@@ -1610,7 +1681,13 @@ async function loadStreams() {
 }
 const streamLabelOf = (s) => `${s.name || ""} ${s.title || ""} ${s.description || ""} ${(s.behaviorHints && s.behaviorHints.filename) || ""}`;
 
-function playStream(list, index) {
+function playNextSource(auto) {
+  const o = player.opts;
+  if (o && o.streamList && o.streamIndex + 1 < o.streamList.length) { stopMedia(); playStream(o.streamList, o.streamIndex + 1, { auto }); }
+}
+
+function playStream(list, index, { auto = false } = {}) {
+  if (!auto) player.autoSkips = 0;
   const st = list[index], item = detail.item;
   const hdr = st.behaviorHints && st.behaviorHints.proxyHeaders && st.behaviorHints.proxyHeaders.request;
   const hist = state.history.find((x) => x.id === item.id);
@@ -1698,7 +1775,7 @@ function runAttempt() {
       hls.on(Hls.Events.ERROR, (ev, d) => {
         if (!d.fatal) return;
         if (d.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaTried) { mediaTried = true; hls.recoverMediaError(); return; }
-        fail("hls:" + d.details);
+        fail("hls:" + d.details + (d.response && d.response.code ? " HTTP " + d.response.code : ""));
       });
       hls.on(Hls.Events.MANIFEST_PARSED, () => { v.play().catch(() => {}); });
       hls.loadSource(src); hls.attachMedia(v);
@@ -1714,8 +1791,10 @@ function failAttempt(why) {
     runAttempt(); return;
   }
   const hasNext = player.opts.streamList && player.opts.streamIndex < player.opts.streamList.length - 1;
-  setPlayerStatus(`Não foi possível reproduzir esta fonte (${why}). ${hasNext ? "Use Próxima fonte." : "Volte e escolha outra fonte ou abra em janela limpa."}`);
-  if (hasNext) { $("btnNextSource").style.display = "inline-flex"; $("btnNextSource").focus(); }
+  const auto = hasNext && (player.autoSkips || 0) < 4;
+  setPlayerStatus(`Não foi possível reproduzir esta fonte (${why}). ${auto ? "Tentando a próxima fonte automaticamente..." : hasNext ? "Use Próxima fonte." : "Volte e escolha outra fonte ou abra em janela limpa."}`);
+  if (hasNext) $("btnNextSource").style.display = "inline-flex";
+  if (auto) { player.autoSkips = (player.autoSkips || 0) + 1; const g = player.gen; setTimeout(() => { if (player.open && player.gen === g) playNextSource(true); }, 1800); }
 }
 
 function attachSubtitles(subs) {
@@ -1847,13 +1926,66 @@ async function installDebrid() {
   } catch (err) { toast("Não consegui instalar: " + err.message, "err"); }
 }
 
+const statusBadge = (a) => (a.status === "verificando" ? h("span", { class: "badge badge-warn", text: "verificando" }) : h("span", { class: "badge " + (a.online ? "badge-pt" : "badge-danger"), text: a.online ? "online" : "offline" }));
+
 function renderAddonsManager() {
   $("addonsManagerList").replaceChildren(...state.addons.map((a) => h("div", { class: "addon-row" },
     h("div", null,
-      h("div", { class: "row" }, h("strong", { text: a.manifest.name }), h("span", { class: "badge " + (a.online ? "badge-pt" : "badge-danger"), text: a.online ? "online" : "offline" }), a.base ? h("span", { class: "badge", text: "base" }) : null, a.needs === "p2p" ? h("span", { class: "badge badge-warn", text: bridgeTemplateActive() ? "torrent via ponte" : "exige ponte/Debrid" }) : null,
+      h("div", { class: "row" }, h("strong", { text: a.manifest.name }), statusBadge(a), a.base ? h("span", { class: "badge", text: "base" }) : null,
+        a.needs === "p2p" ? h("span", { class: "badge badge-warn", text: bridgeTemplateActive() ? "torrent via ponte" : "exige ponte/Debrid" }) : null,
         ...(a.manifest.resources || []).map((r) => h("span", { class: "badge", text: typeof r === "string" ? r : r.name }))),
-      h("div", { class: "addon-url", text: a.transportUrl })),
-    a.base ? null : h("button", { class: "btn btn-danger", type: "button", "data-focusable": true, onclick: () => { state.addons = state.addons.filter((x) => x !== a); store.set(KEYS.ADDONS, state.addons); updateCounters(); renderAddonsManager(); } }, icon("trash", "icon-sm"), h("span", { text: "Remover" })))));
+      h("div", { class: "addon-url", text: a.transportUrl }),
+      !a.online && a.lastError && a.status !== "verificando" ? h("div", { class: "small", style: "color:var(--danger-text);margin-top:0.25rem", text: "Motivo: " + a.lastError }) : null),
+    h("div", { class: "row" },
+      h("button", { class: "btn", type: "button", "data-focusable": true, onclick: () => probeAddon(a) }, icon("activity", "icon-sm"), h("span", { text: "Testar" })),
+      a.base ? null : h("button", { class: "btn btn-danger", type: "button", "data-focusable": true, onclick: () => { state.addons = state.addons.filter((x) => x !== a); persistAddons(); updateCounters(); renderAddonsManager(); } }, icon("trash", "icon-sm"), h("span", { text: "Remover" }))))));
+}
+onAddonsChanged = () => { if ($("addonsModal").classList.contains("open")) renderAddonsManager(); };
+
+/** Diagnóstico por addon: Worker, conexão direta e via Worker, com tempo e causa. */
+async function probeAddon(a) {
+  const out = $("addonProbeOutput"); out.style.display = "block";
+  const lines = [`Teste de ${a.manifest.name}`, a.transportUrl, ""]; const show = () => { out.textContent = lines.join("\n"); };
+  const raw = async (url, ms) => {
+    const t0 = performance.now(), c = new AbortController(), timer = setTimeout(() => c.abort(), ms);
+    try { const r = await fetch(url, { signal: c.signal }); let body = ""; try { body = (await r.text()).slice(0, 160).replace(/\s+/g, " "); } catch { /* ignora */ }
+      return { ok: r.ok, status: r.status, ms: Math.round(performance.now() - t0), body, acao: r.headers.get("access-control-allow-origin") };
+    } catch (e) { return { ok: false, ms: Math.round(performance.now() - t0), error: e.name === "AbortError" ? `tempo esgotado (${ms / 1000}s)` : "sem resposta (CORS, DNS ou rede)" }; }
+    finally { clearTimeout(timer); }
+  };
+  lines.push("Testando Worker..."); show();
+  const w = await raw(workerBase() + "/", 8000); let wver = "";
+  try { wver = JSON.parse(w.body.length < 160 ? w.body : "{}").version || ""; } catch { /* ignora */ }
+  lines[lines.length - 1] = `Worker: ${w.ok ? "online" + (wver ? " v" + wver : " (versão antiga/sem versão)") : "FALHOU — " + (w.error || "HTTP " + w.status)} (${w.ms} ms)`; show();
+  lines.push("Conexão direta..."); show();
+  const d = await raw(a.transportUrl, 12000);
+  let noCors = "";
+  if (!d.ok && d.error && /CORS/.test(d.error)) { try { await fetch(a.transportUrl, { mode: "no-cors", signal: AbortSignal.timeout(8000) }); noCors = " O servidor responde, mas não libera CORS: só funciona via Worker."; } catch { noCors = " O servidor também não respondeu em modo no-cors: provável domínio inexistente ou fora do ar."; } }
+  lines[lines.length - 1] = `Direto: ${d.ok ? `OK (${d.ms} ms, CORS ${d.acao || "ausente"})` : "FALHOU — " + (d.error || "HTTP " + d.status) + noCors}`; show();
+  lines.push("Via Worker..."); show();
+  const v = await raw(viaWorker(a.transportUrl), 20000);
+  lines[lines.length - 1] = `Via Worker: ${v.ok ? `OK (${v.ms} ms)` : "FALHOU — " + (v.error || "HTTP " + v.status + " " + v.body)}`; show();
+  let verdict;
+  if (d.ok) verdict = "Carrega direto. Se aparece offline, clique em Revalidar todos.";
+  else if (v.ok) verdict = "Só carrega via Worker. O modo AUTO já cobre isso.";
+  else if (!w.ok) verdict = "O Worker está fora do ar ou com URL errada: corrija em Admin > Testar Worker.";
+  else if (/403|1020|blocked|challenge|captcha/i.test(v.body || "")) verdict = "O servidor do addon bloqueia o Worker (proteção anti-bot). Troque por outro addon.";
+  else if (/tempo esgotado/.test((d.error || "") + (v.error || ""))) verdict = "O servidor do addon está lento ou fora do ar agora. Tente novamente mais tarde ou troque de addon.";
+  else verdict = "O endereço do addon não responde (desativado, movido ou domínio inexistente). Use 'Descobrir addons HTTP' para achar outro.";
+  lines.push("", "Conclusão: " + verdict); show();
+  if (d.ok || v.ok) revalidateAddon(a);
+}
+
+async function showDiscover() {
+  const box = $("discoverList"); box.replaceChildren(h("div", { class: "notice" }, h("strong", { text: "Consultando o catálogo comunitário da Stremio..." })));
+  try {
+    const list = await discoverAddons();
+    if (!list.length) { box.replaceChildren(emptyState("Nenhum addon HTTP novo encontrado no catálogo.")); return; }
+    box.replaceChildren(h("h3", { style: "font-size:1.05rem;margin:0.75rem 0", text: `${list.length} addons de streams (PT-BR primeiro)` }), ...list.map((x) => h("div", { class: "addon-row" },
+      h("div", null, h("div", { class: "row" }, h("strong", { text: x.manifest.name }), x.pt ? h("span", { class: "badge badge-pt", text: "PT-BR" }) : null, x.p2p ? h("span", { class: "badge badge-warn", text: "torrent" }) : h("span", { class: "badge", text: "HTTP" })),
+        h("div", { class: "small muted", text: (x.manifest.description || "").slice(0, 140) }), h("div", { class: "addon-url", text: x.transportUrl })),
+      h("button", { class: "btn btn-primary", type: "button", "data-focusable": true, onclick: async (ev) => { ev.currentTarget.disabled = true; $("newAddonUrl").value = x.transportUrl; await installAddon(); showDiscover(); } }, icon("plus", "icon-sm"), h("span", { text: "Instalar" })))));
+  } catch (err) { box.replaceChildren(h("div", { class: "notice" }, h("strong", { text: "Não foi possível consultar o catálogo" }), h("p", { text: err.message }))); }
 }
 
 async function installAddon() {
@@ -1862,7 +1994,7 @@ async function installAddon() {
     const a = await fetchManifest(url);
     if (state.addons.some((x) => x.transportUrl === a.transportUrl)) return toast("Addon já instalado.", "warn");
     state.addons.push({ ...a, base: false });
-    store.set(KEYS.ADDONS, state.addons); updateCounters(); renderAddonsManager(); $("newAddonUrl").value = "";
+    persistAddons(); updateCounters(); renderAddonsManager(); $("newAddonUrl").value = "";
     toast(`Addon "${a.manifest.name}" instalado.`, "ok");
   } catch (err) { toast(err.message, "err"); }
 }
@@ -1939,7 +2071,7 @@ async function runDiagnostics() {
   try { const r = await hdr(`${W}/?url=${encodeURIComponent(W + "/")}`); add("Anti-SSRF: próprio host bloqueado", r.status === 403 ? "ok" : "err", `HTTP ${r.status}`); } catch (e) { add("Anti-SSRF", "err", e.message); }
   try { const p = await (await hdr(`${W}/?probe=${encodeURIComponent("https://esportevip.com")}`)).json(); add("Portal esportevip.com (probe)", p.antibot ? "warn" : p.frameableViaProxy ? "ok" : "warn", p.antibot ? `Anti-bot: ${p.antibotReason}. O player oferecerá janela limpa.` : `HTTP ${p.status} • direto: ${p.frameableDirect ? "sim" : "não"} • via proxy: ${p.frameableViaProxy ? "sim" : "não"}`); } catch (e) { add("Portal esportevip.com (probe)", "warn", e.message); }
 
-  state.addons.forEach((a) => add(`Addon ${a.manifest.name}`, a.online ? "ok" : "warn", a.online ? `${(a.manifest.resources || []).map((r) => r.name || r).join(", ")} • ${a.transportUrl}` : "Manifest inacessível agora (tentativas continuarão sob demanda)"));
+  state.addons.forEach((a) => add(`Addon ${a.manifest.name}`, a.online ? "ok" : "warn", a.online ? `${(a.manifest.resources || []).map((r) => r.name || r).join(", ")} • ${a.transportUrl}` : `Offline: ${a.lastError || "sem resposta"} (use Testar em Addons)`));
 
   try { const d = await loadHomeData("movie"); add("Catálogo PT-BR (filmes)", d.nacional.length ? "ok" : "warn", `${d.source} • nacionais: ${d.nacional.length} • ex.: ${(d.nacional[0] || d.popular[0] || {}).name || "—"}`); } catch (e) { add("Catálogo PT-BR", "err", e.message); }
   try { const sb = await fetchSubtitles("movie", "tt0111161"); add("Legendas PT (OpenSubtitles v3)", sb.some((s) => s.isPt) ? "ok" : "warn", `${sb.filter((s) => s.isPt).length} PT • primeira: ${(sb[0] || {}).label || "nenhuma"}`); } catch (e) { add("Legendas PT", "warn", e.message); }
@@ -2013,6 +2145,8 @@ function bindEvents() {
   $("refreshEpgBtn").addEventListener("click", async () => { await loadEpg(true); renderEpgModal(); toast(`EPG: ${state.epgInfo}`, "ok"); });
   $("btnAddons").addEventListener("click", () => { renderAddonsManager(); renderCommunityAddons(); openLayer("addonsModal"); });
   $("installDebridBtn").addEventListener("click", installDebrid);
+  $("revalidateAddonsBtn").addEventListener("click", () => { toast("Revalidando addons..."); state.addons.forEach((x) => revalidateAddon(x)); });
+  $("discoverAddonsBtn").addEventListener("click", showDiscover);
   $("bridgePreset").addEventListener("change", onBridgePresetChange);
   $("bridgeHost").addEventListener("input", () => { if ($("bridgePreset").value !== "off" && $("bridgePreset").value !== "custom") onBridgePresetChange(); });
   $("testBridgeBtn").addEventListener("click", testBridge);
@@ -2036,7 +2170,7 @@ function bindEvents() {
   $("toggleFavDetailBtn").addEventListener("click", () => { toggleFavorite(detail.item); updateFavDetail(); });
   $("closePlayerBtn").addEventListener("click", closePlayer);
   $("btnSubs").addEventListener("click", cycleSubs);
-  $("btnNextSource").addEventListener("click", () => { const o = player.opts; if (o && o.streamList && o.streamIndex + 1 < o.streamList.length) { const next = o.streamList[o.streamIndex + 1]; stopMedia(); playStream(o.streamList, o.streamIndex + 1); } });
+  $("btnNextSource").addEventListener("click", () => playNextSource(false));
   $("toggleProxyPlayerBtn").addEventListener("click", () => { const a = player.attempts[player.idx]; if (!a) return; player.attempts = [{ ...a, proxy: !a.proxy }]; player.idx = 0; runAttempt(); });
   $("openCleanWindowBtn").addEventListener("click", openCleanWindow);
   $("bannerCleanWinBtn").addEventListener("click", openCleanWindow);
@@ -2050,7 +2184,7 @@ async function boot() {
   state.addonsReady = initAddons().then(async (list) => {
     const params = new URLSearchParams(location.search).getAll("addon");
     for (const u of params) { try { const f = await fetchManifest(u); if (!state.addons.some((x) => x.transportUrl === f.transportUrl)) { state.addons.push({ ...f, base: false }); toast(`Addon "${f.manifest.name}" instalado pelo link.`, "ok"); } } catch { toast("Addon do link não pôde ser instalado.", "err"); } }
-    if (params.length) { store.set(KEYS.ADDONS, state.addons); updateCounters(); }
+    if (params.length) { persistAddons(); updateCounters(); }
     return list;
   });
   pingWorker();
