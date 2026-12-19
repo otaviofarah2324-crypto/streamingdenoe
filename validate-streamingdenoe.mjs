@@ -123,12 +123,38 @@ await check("Range preservado em mídia (206/Content-Range)", async () => {
    2. ADDONS STREMIO HTTP
    ========================================================================================= */
 sec("2. Addons Stremio HTTP");
-const baseAddons = [...html.matchAll(/\{ role: "(\w+)", url: "([^"]+)"/g)].map((m) => ({ role: m[1], url: m[2] }));
+const baseAddons = [...html.matchAll(/\{ role: "(\w+)",(?: needs: "(\w+)",)? url: "([^"]+)"/g)].map((m) => ({ role: m[1], needs: m[2] || null, url: m[3] }));
 const tmdbUrl = (html.match(/const TMDB_PT_URL = ([^;]+);/) ? new Function("return " + html.match(/const TMDB_PT_URL = ([^;]+);/)[1])() : null);
 const addonList = [{ role: "meta", url: tmdbUrl, name: "TMDB PT-BR" }, ...baseAddons.filter((a) => !/^const/.test(a.url) && a.url !== "undefined")].filter((a) => a.url);
-await check("Código só aceita streams HTTP(S): P2P descartados (unitário)", async () => {
-  const r = NOE.filterHttpStreams([{ infoHash: "a" }, { infoHash: "b", url: "https://x/y.mp4" }, { url: "magnet:?xt=urn:btih:z" }, { url: "https://x/a.torrent" }, { ytId: "q" }, { url: "https://ok/a.mp4" }, { url: "http://ok/b.m3u8" }]);
-  need(r.playable.length === 2 && r.blocked.length === 5, `${r.playable.length} liberados / ${r.blocked.length} bloqueados`);
+await check("Padrão (ponte desativada): P2P descartados, só HTTP(S) liberado (unitário)", async () => {
+  const r = NOE.filterHttpStreams([{ infoHash: "a".repeat(40) }, { url: "magnet:?xt=urn:btih:" + "b".repeat(40) }, { url: "https://x/a.torrent" }, { ytId: "q" }, { fileIdx: 1, name: "x" }, { url: "ftp://x/y.mp4" }, { url: "https://ok/a.mp4" }, { url: "http://ok/b.m3u8" }, { infoHash: "c".repeat(40), url: "https://debrid/x.mkv" }]);
+  need(r.playable.length === 3 && r.blocked.length === 6, `${r.playable.length} liberados / ${r.blocked.length} bloqueados`);
+  need(r.playable.every((s) => /^https?:\/\//.test(s.url) && !s._viaBridge), "stream P2P passou sem ponte");
+});
+await check("Ponte P2P→HTTP: infoHash/magnet viram URL HTTP pelo modelo configurado (unitário)", async () => {
+  const bridge = "https://ponte.example/{hash}/{idx}";
+  const r = NOE.filterHttpStreams([{ infoHash: "A".repeat(40), fileIdx: 3, title: "Filme Dublado" }, { url: "magnet:?xt=urn:btih:" + "b".repeat(40) + "&tr=udp%3A%2F%2Ft.org%3A80" }, { infoHash: "zzz" }, { url: "https://ok/a.mp4" }], { bridge });
+  need(r.playable.length === 3 && r.blocked.length === 1, `${r.playable.length}/${r.blocked.length}`);
+  need(r.playable[0].url === "https://ponte.example/" + "a".repeat(40) + "/3" && r.playable[0]._viaBridge, r.playable[0].url);
+  need(r.playable[1].url === "https://ponte.example/" + "b".repeat(40) + "/-1", r.playable[1].url);
+  need(!r.playable.some((s) => /^magnet:/.test(s.url)), "magnet vazou para o player");
+  need(NOE.buildBridgeUrl(NOE.bridgeTemplate("torrserver", "https://t.example/"), NOE.p2pInfo({ infoHash: "c".repeat(40), fileIdx: 0 })) === "https://t.example/stream?link=" + "c".repeat(40) + "&index=1&play", "preset TorrServer");
+  need(NOE.bridgeTemplate("stremio", "http://127.0.0.1:11470") === "http://127.0.0.1:11470/{hash}/{idx}", "preset Stremio Server");
+});
+await check("Ponte: detecta mixed content (http LAN em página https) e modelo inválido (unitário)", async () => {
+  need(/mixed content/.test(NOE.bridgeProblem("http://192.168.0.9:11470/{hash}/{idx}", "https:")), "mixed content não detectado");
+  need(NOE.bridgeProblem("http://127.0.0.1:11470/{hash}/{idx}", "https:") === null, "localhost deveria ser aceito");
+  need(NOE.bridgeProblem("http://192.168.0.9:11470/{hash}/{idx}", "http:") === null, "http em página http deveria ser aceito");
+  need(NOE.bridgeProblem("https://ponte/semvariavel", "https:") !== null, "modelo sem {hash}/{magnet} aceito");
+});
+await check("Debrid: URL do Torrentio (português, só cache, chave no caminho)", async () => {
+  const fn = new Function("return " + html.match(/const torrentioDebridUrl = ([^\n]+);/)[1])();
+  const u = fn("realdebrid", " ABC123 "); need(u === "https://torrentio.strem.fun/language=portuguese|debridoptions=nodownloadlinks,nocatalog|realdebrid=ABC123/manifest.json", u); return u.replace("ABC123", "***");
+});
+await check("Score favorece PT-BR sobre codec; MP4/H.264 desempata a favor da TV (unitário)", async () => {
+  const sc = (title, url = "https://a/x.mkv") => NOE.ptStreamScore({ title, url });
+  need(sc("Dublado PT-BR 1080p x265 HEVC 10bit") > sc("English 1080p x264"), "PT-BR deve vencer codec");
+  need(sc("Filme 1080p x264 AAC") > sc("Filme 1080p x265 HEVC 10bit"), "H.264 deve vencer HEVC");
 });
 await check("Código não expõe fluxo de download (sem download/a[download]/torrent no JS de reprodução)", async () => {
   need(!/\.setAttribute\(["']download|\bdownload=/.test(html.split("<script>").pop()), "atributo download encontrado");
@@ -157,6 +183,15 @@ const SERIES_ID = "tt0944947:1:1", MOVIE_ID = "tt0111161";
 for (const a of addonList.filter((x) => x.role === "stream")) {
   const m = manifests[a.url]; const name = (m && m.name) || new URL(a.url).host;
   const base = NOE.baseOf(a.url);
+  if (a.needs === "p2p") {
+    await check(`${name}: streams torrent → HTTP somente com ponte (infoHash convertido, nada de P2P no player)`, async () => {
+      need(m, "manifest indisponível"); const j = await getJson(NOE.stremioUrl(base, "stream", "movie", MOVIE_ID), 25000); need(Array.isArray(j.streams), "sem streams[]");
+      const off = NOE.filterHttpStreams(j.streams), on = NOE.filterHttpStreams(j.streams, { bridge: "https://ponte.example/{hash}/{idx}" });
+      need(off.playable.every((s) => !s._viaBridge), "P2P passou sem ponte"); need(on.playable.length > off.playable.length, `sem ganho com ponte (${on.playable.length} vs ${off.playable.length})`);
+      need(on.playable.every((s) => /^https?:\/\//.test(s.url)), "URL não-HTTP no player"); return `${j.streams.length} recebidos • ${on.playable.length} utilizáveis com ponte • ${off.playable.length} sem ponte`;
+    }, { net: true, soft: true });
+    continue;
+  }
   await check(`${name}: /stream/movie e /stream/series (JSON {streams:[]}) + sem P2P + PT-BR primeiro`, async () => {
     need(m, "manifest indisponível");
     let total = 0, blocked = 0, ptFirst = true;

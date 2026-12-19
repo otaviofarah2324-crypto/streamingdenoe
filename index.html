@@ -452,6 +452,18 @@
         <button id="installAddonBtn" data-focusable class="btn btn-primary" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg><span>Instalar Addon</span></button>
       </div>
       <div id="addonsManagerList"></div>
+      <hr />
+      <h3 style="font-size:1.05rem;margin-bottom:0.5rem">Torrent em HTTP via Debrid (recomendado para Smart TV)</h3>
+      <p class="muted small" style="margin-bottom:0.75rem">Instala o Torrentio configurado com português primeiro e somente links em cache. O Debrid transforma torrents em links HTTP diretos, sem P2P no seu aparelho. A chave fica salva só neste navegador, dentro da URL do addon.</p>
+      <div class="admin-manual-grid">
+        <div><label for="debridProvider">Serviço</label><select id="debridProvider" data-focusable></select></div>
+        <div><label for="debridKey">Chave de API</label><input id="debridKey" data-focusable type="text" autocomplete="off" spellcheck="false" placeholder="cole a chave da sua conta" /></div>
+        <button id="installDebridBtn" data-focusable class="btn btn-primary" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg><span>Instalar Torrentio + Debrid</span></button>
+      </div>
+      <hr />
+      <h3 style="font-size:1.05rem;margin-bottom:0.5rem">Addons PT-BR da comunidade</h3>
+      <p class="muted small" style="margin-bottom:0.75rem">Abra a página do addon, copie a URL do botão Install (aceita <span class="mono">stremio://</span>) e cole no campo acima. As URLs mudam com frequência, por isso não ficam fixas aqui.</p>
+      <div id="communityAddonsList"></div>
       <div class="row" style="margin-top:1rem"><button id="restoreBaseAddonsBtn" data-focusable class="btn btn-primary" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-refresh"/></svg><span>Restaurar Addons Base</span></button></div>
     </div>
   </div>
@@ -516,6 +528,22 @@
           </select></div>
         <button id="addCustomPortalBtn" data-focusable class="btn btn-primary" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg><span>Adicionar</span></button>
       </div>
+      <hr />
+      <h3 style="font-size:1.05rem;margin-bottom:0.5rem">Ponte Torrent para HTTP (magnet e infoHash na Smart TV)</h3>
+      <p class="muted small" style="margin-bottom:0.75rem">O navegador da TV não fala BitTorrent. A ponte é um servidor seu (Stremio Server ou TorrServer, em um PC, NAS ou Raspberry Pi) que baixa o torrent e entrega um link HTTP. O endereço precisa ser HTTPS (túnel) ou a página precisa ser aberta por http:// na rede local.</p>
+      <div class="admin-manual-grid">
+        <div><label for="bridgePreset">Servidor</label>
+          <select id="bridgePreset" data-focusable>
+            <option value="off">Desativada (P2P bloqueado)</option>
+            <option value="stremio">Stremio Server</option>
+            <option value="torrserver">TorrServer</option>
+            <option value="custom">Personalizado</option>
+          </select></div>
+        <div><label for="bridgeHost">Endereço base</label><input id="bridgeHost" data-focusable type="text" placeholder="https://seu-tunel.trycloudflare.com" /></div>
+        <button id="testBridgeBtn" data-focusable class="btn" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-activity"/></svg><span>Testar ponte</span></button>
+      </div>
+      <div class="form-group" style="margin-top:0.75rem"><label for="bridgeTemplate">Modelo da URL (use {hash}, {magnet}, {idx}, {idx1})</label><input id="bridgeTemplate" data-focusable type="text" /></div>
+      <p id="bridgeTestResult" class="small" style="min-height:1.4em;color:var(--text-secondary)" aria-live="polite"></p>
       <hr />
       <button id="clearDataBtn" data-focusable class="btn btn-danger" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-trash"/></svg><span>Limpar dados locais</span></button>
     </div>
@@ -582,25 +610,85 @@ const NOE = (() => {
   }
 
   const TORRENT_URL = /^(magnet:|stremio:\/\/|torrent:)|\.torrent(\?|$)|[?&]xt=urn:btih:/i;
+  const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-  /** Aceita somente stream HTTP(S) direto. Qualquer vestígio de P2P/torrent é descartado. */
-  function classifyStream(s) {
-    if (!s || typeof s !== "object") return { ok: false, reason: "inválido" };
-    if (s.infoHash || s.fileIdx !== undefined || s.sources) return { ok: false, reason: "p2p" };
-    if (s.ytId) return { ok: false, reason: "youtube" };
-    if (s.externalUrl && !s.url) return { ok: false, reason: "externo" };
-    const url = String(s.url || "");
-    if (!url) return { ok: false, reason: "sem-url" };
-    if (TORRENT_URL.test(url)) return { ok: false, reason: "p2p" };
-    if (!/^https?:\/\//i.test(url)) return { ok: false, reason: "protocolo" };
-    return { ok: true, reason: "" };
+  function base32ToHex(b32) {
+    let bits = "";
+    for (const ch of b32.toUpperCase()) { const v = B32.indexOf(ch); if (v < 0) return ""; bits += v.toString(2).padStart(5, "0"); }
+    let hex = ""; for (let i = 0; i + 4 <= bits.length; i += 4) hex += parseInt(bits.slice(i, i + 4), 2).toString(16);
+    return hex.slice(0, 40);
   }
 
-  function filterHttpStreams(streams) {
+  /** Extrai { hash, fileIdx, trackers, magnet } de um stream P2P (infoHash ou magnet:). Retorna null se inválido. */
+  function p2pInfo(s) {
+    if (!s || typeof s !== "object") return null;
+    let hash = "", trackers = [];
+    const url = String(s.url || "");
+    if (s.infoHash) hash = String(s.infoHash);
+    else if (/^magnet:/i.test(url)) {
+      const m = url.match(/[?&]xt=urn:btih:([A-Za-z0-9]+)/i);
+      if (m) hash = m[1];
+      for (const t of url.matchAll(/[?&]tr=([^&]+)/gi)) { try { trackers.push(decodeURIComponent(t[1])); } catch { /* ignora */ } }
+    }
+    if (/^[A-Za-z2-7]{32}$/.test(hash)) hash = base32ToHex(hash);
+    if (!/^[0-9a-fA-F]{40}$/.test(hash)) return null;
+    hash = hash.toLowerCase();
+    (Array.isArray(s.sources) ? s.sources : []).forEach((x) => { if (/^tracker:/i.test(x)) trackers.push(String(x).replace(/^tracker:/i, "")); });
+    const fileIdx = Number.isInteger(s.fileIdx) ? s.fileIdx : null;
+    const dn = encodeURIComponent((s.behaviorHints && s.behaviorHints.filename) || s.title || "video");
+    const magnet = `magnet:?xt=urn:btih:${hash}&dn=${dn}${trackers.slice(0, 8).map((t) => "&tr=" + encodeURIComponent(t)).join("")}`;
+    return { hash, fileIdx, trackers: trackers.slice(0, 8), magnet };
+  }
+
+  /** Modelos aceitos: {hash} {magnet} {idx} (fileIdx ou -1) {idx1} (fileIdx+1 ou 1) */
+  function buildBridgeUrl(template, info) {
+    return String(template || "")
+      .replace(/\{hash\}/g, info.hash)
+      .replace(/\{magnet\}/g, encodeURIComponent(info.magnet))
+      .replace(/\{idx1\}/g, String(info.fileIdx == null ? 1 : info.fileIdx + 1))
+      .replace(/\{idx\}/g, String(info.fileIdx == null ? -1 : info.fileIdx));
+  }
+  const BRIDGE_PRESETS = {
+    stremio: { label: "Stremio Server (porta 11470)", template: "{host}/{hash}/{idx}" },
+    torrserver: { label: "TorrServer (porta 8090)", template: "{host}/stream?link={hash}&index={idx1}&play" },
+    custom: { label: "Personalizado", template: "{host}/stream?link={magnet}" }
+  };
+  const bridgeTemplate = (preset, host) => (BRIDGE_PRESETS[preset] ? BRIDGE_PRESETS[preset].template : preset).replace(/\{host\}/g, String(host || "").replace(/\/+$/, ""));
+
+  /** Mensagem de problema (mixed content / modelo inválido) ou null se a ponte é utilizável. */
+  function bridgeProblem(template, pageProtocol = "https:") {
+    if (!template || !/\{(hash|magnet)\}/.test(template)) return "o modelo precisa conter {hash} ou {magnet}";
+    let u; try { u = new URL(template.replace(/\{[a-z0-9]+\}/gi, "x")); } catch { return "URL inválida"; }
+    if (!/^https?:$/.test(u.protocol)) return "use http(s)://";
+    const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname);
+    if (pageProtocol === "https:" && u.protocol === "http:" && !local) return "mixed content: esta página é HTTPS e o navegador bloqueia ponte http:// (use um túnel HTTPS ou abra o hub via http:// na rede local)";
+    return null;
+  }
+
+  /** Classifica um stream. Com `bridge` (modelo de URL) streams P2P válidos viram HTTP; sem ele são bloqueados. */
+  function classifyStream(s, { bridge = null } = {}) {
+    if (!s || typeof s !== "object") return { ok: false, reason: "inválido" };
+    const url = String(s.url || "");
+    const httpUrl = /^https?:\/\//i.test(url) && !TORRENT_URL.test(url);
+    if (httpUrl) return { ok: true, reason: "" };
+    if (s.ytId) return { ok: false, reason: "youtube" };
+    const p2p = s.infoHash || s.fileIdx !== undefined || s.sources || TORRENT_URL.test(url);
+    if (p2p) {
+      if (bridge) { const info = p2pInfo(s); if (info) return { ok: true, p2p: true, url: buildBridgeUrl(bridge, info), reason: "" }; }
+      return { ok: false, reason: "p2p" };
+    }
+    if (s.externalUrl && !url) return { ok: false, reason: "externo" };
+    if (!url) return { ok: false, reason: "sem-url" };
+    return { ok: false, reason: "protocolo" };
+  }
+
+  function filterHttpStreams(streams, { bridge = null } = {}) {
     const playable = [], blocked = [];
     (Array.isArray(streams) ? streams : []).forEach((s) => {
-      const c = classifyStream(s);
-      if (c.ok) playable.push(s); else blocked.push({ stream: s, reason: c.reason });
+      const c = classifyStream(s, { bridge });
+      if (!c.ok) blocked.push({ stream: s, reason: c.reason });
+      else if (c.p2p) playable.push({ ...s, url: c.url, _viaBridge: true, _p2pHash: (p2pInfo(s) || {}).hash });
+      else playable.push(s);
     });
     return { playable, blocked };
   }
@@ -618,6 +706,9 @@ const NOE = (() => {
     if (/\b(por|pob)\b/i.test(label)) score += 60;
     if (/\b(legendado|leg[ ._-]?(pt|br)|sub[ ._-]?(pt|br)|legenda)\b/i.test(label)) score += 50;
     if (/\.m3u8(\?|$)/i.test(s.url || "")) score += 15;
+    if (/\.mp4(\?|$)|x264|h\.?264|\bavc\b/i.test(label + " " + (s.url || ""))) score += 6;
+    if (/hevc|x265|h\.?265|10[ -]?bit|dolby ?vision|\bhdr/i.test(label)) score -= 8;
+    if (/\b(dts|truehd|atmos)\b/i.test(label)) score -= 6;
     if (/2160p|4k/i.test(label)) score += 12;
     if (/1080p|fhd/i.test(label)) score += 10;
     if (/720p/i.test(label)) score += 4;
@@ -844,7 +935,7 @@ const NOE = (() => {
     return best;
   }
 
-  return { CATEGORIES, PT_LANG, stripAccents, normalizeKey, baseOf, normalizeManifestUrl, stremioUrl, catalogUrl, classifyStream, filterHttpStreams,
+  return { CATEGORIES, PT_LANG, stripAccents, normalizeKey, baseOf, normalizeManifestUrl, stremioUrl, catalogUrl, classifyStream, filterHttpStreams, p2pInfo, buildBridgeUrl, bridgeTemplate, bridgeProblem, BRIDGE_PRESETS,
     ptStreamScore, sortStreams, isPtBrMeta, prioritizePt, langInfo, pickSubtitles, b64url, workerApiUrl, workerPortalUrl, needsProxyForPage,
     decodeXml, parseXmltvDate, parseXmltv, formatHM, fallbackEpg, epgFor, inferCategory, makeAbbr, parseExtinf, parseM3u, updateProgress, nextFocus };
 })();
@@ -871,7 +962,8 @@ const DEFAULT_CONFIG = {
   workerUrl: "https://streamingdenoe.otavio-farah2324.workers.dev",
   epgUrl: "https://epgshare01.online/epgshare01/epg_ripper_BR1.xml",
   proxyMode: "AUTO",
-  omniShield: true
+  omniShield: true,
+  p2pBridge: { preset: "off", host: "", template: "" }
 };
 const LIVE_CATEGORIES = ["Todos", ...NOE.CATEGORIES];
 const IPTV_SOURCES = [
@@ -886,6 +978,8 @@ const BASE_ADDONS = [
   { role: "stream", url: "https://nuviostreams.hayd.uk/manifest.json", fallback: { id: "nuvio.streams", name: "Nuvio Streams", version: "1.0.0", resources: ["stream"], types: ["movie", "series"], idPrefixes: ["tt", "tmdb:"] } },
   { role: "stream", url: "https://webstreamr.hayd.uk/manifest.json", fallback: { id: "webstreamr", name: "WebStreamr", version: "1.0.0", resources: ["stream"], types: ["movie", "series"], idPrefixes: ["tt", "tmdb:"] } },
   { role: "stream", url: "https://stremify.elfhosted.com/manifest.json", fallback: { id: "stremify", name: "Stremify (HTTP)", version: "1.0.0", resources: ["stream"], types: ["movie", "series"], idPrefixes: ["tt"] } },
+  { role: "stream", url: "https://rx.postclub.me/manifest.json", fallback: { id: "reflux", name: "Reflux (PT-BR)", version: "0.0.3", resources: ["stream"], types: ["movie", "series"], idPrefixes: ["tt"] } },
+  { role: "stream", needs: "p2p", url: "https://torrentio.strem.fun/brazuca/manifest.json", fallback: { id: "com.stremio.torrentio.addon", name: "Torrentio Brazuca (torrent)", version: "0.0.15", resources: ["stream"], types: ["movie", "series"], idPrefixes: ["tt"] } },
   { role: "subs", url: "https://opensubtitles-v3.strem.io/manifest.json", fallback: { id: "org.stremio.opensubtitlesv3", name: "OpenSubtitles v3", version: "1.0.0", resources: ["subtitles"], types: ["movie", "series"], idPrefixes: ["tt"] } }
 ];
 
@@ -1023,7 +1117,7 @@ async function fetchManifest(url, fallback) {
 async function initAddons({ force = false } = {}) {
   const saved = force ? [] : store.get(KEYS.ADDONS, []);
   const byUrl = new Map(saved.map((a) => [a.transportUrl, a]));
-  const results = await Promise.all(BASE_ADDONS.map((b) => fetchManifest(b.url, b.fallback).then((a) => ({ ...a, base: true, role: b.role }))));
+  const results = await Promise.all(BASE_ADDONS.map((b) => fetchManifest(b.url, b.fallback).then((a) => ({ ...a, base: true, role: b.role, needs: b.needs || null }))));
   results.forEach((a) => byUrl.set(a.transportUrl, { ...(byUrl.get(a.transportUrl) || {}), ...a }));
   // addons do usuário: revalida em segundo plano (não bloqueia a UI)
   const custom = [...byUrl.values()].filter((a) => !a.base);
@@ -1043,6 +1137,23 @@ function updateCounters() {
   $("addonsLoadedList").textContent = `${online}/${state.addons.length} addons online`;
   $("proxyStatusText").textContent = state.config.proxyMode;
 }
+
+/* ------------------------------------------------------------------ Debrid, ponte P2P e catálogo da comunidade */
+const DEBRID_PROVIDERS = { realdebrid: "Real-Debrid", alldebrid: "AllDebrid", premiumize: "Premiumize", debridlink: "Debrid-Link", torbox: "TorBox" };
+/** Torrentio configurado: prioriza português e só lista links já em cache (HTTP instantâneo, sem baixar nada). */
+const torrentioDebridUrl = (provider, key) => `https://torrentio.strem.fun/language=portuguese|debridoptions=nodownloadlinks,nocatalog|${provider}=${encodeURIComponent(String(key).trim())}/manifest.json`;
+
+const COMMUNITY_ADDONS = [
+  { name: "FrostStream", kind: "HTTP direto • PT-BR", page: "https://stremio-addons.net/addons/froststream" },
+  { name: "FenixFlix", kind: "Dublado/legendado PT-BR (HD/4K)", page: "https://stremio-addons.net/addons/fenixflix" },
+  { name: "Iracemaflix", kind: "Filmes/séries dublados PT-BR", page: "https://stremio-addons.net/addons/iracemaflix" },
+  { name: "Mico-Leão Dublado", kind: "Filmes dublados • categoria torrent (exige ponte ou Debrid)", page: "https://stremio-addons.net/addons/mico-leao-dublado" },
+  { name: "Brazuca Torrents", kind: "Torrents PT-BR (exige ponte ou Debrid)", page: "https://stremio-addons.net/addons/brazuca-torrents" },
+  { name: "Tvvio", kind: "Canais ao vivo com EPG", page: "https://stremio-addons.net/addons/tvvio" },
+  { name: "GuiRepo TV e Esportes BR", kind: "Canais e agenda esportiva", page: "https://stremio-addons.net/addons/guirepo-tv-and-esportes-br" }
+];
+
+const bridgeTemplateActive = () => { const b = state.config.p2pBridge; return b && b.preset !== "off" && b.template && !NOE.bridgeProblem(b.template, location.protocol) ? b.template : null; };
 
 /* ------------------------------------------------------------------ catálogos PT-BR */
 const normMeta = (m, extra = {}) => ({
@@ -1130,21 +1241,23 @@ async function fetchMeta(type, id) {
 
 /* ------------------------------------------------------------------ streams & legendas */
 async function fetchStreams(type, videoId) {
-  const addons = state.addons.filter((a) => a.base ? true : a.online).filter((a) => addonSupports(a, "stream", type, videoId));
-  const all = []; let blocked = 0; const reasons = {};
+  const bridge = bridgeTemplateActive();
+  const addons = state.addons.filter((a) => (a.base ? true : a.online) && (a.needs !== "p2p" || bridge)).filter((a) => addonSupports(a, "stream", type, videoId));
+  const all = []; let blocked = 0, bridged = 0; const reasons = {};
   await Promise.all(addons.map(async (addon) => {
     try {
       const data = await fetchJson(NOE.stremioUrl(addon.transportUrl, "stream", type, videoId), 9000);
-      const { playable, blocked: bl } = NOE.filterHttpStreams(data.streams);
+      const { playable, blocked: bl } = NOE.filterHttpStreams(data.streams, { bridge });
       bl.forEach((b) => { blocked++; reasons[b.reason] = (reasons[b.reason] || 0) + 1; });
       playable.forEach((s) => {
+        if (s._viaBridge) bridged++;
         const cand = { ...s, addonName: addon.manifest.name };
         cand._ptScore = NOE.ptStreamScore(cand);
         all.push(cand);
       });
     } catch { /* addon offline */ }
   }));
-  return { streams: NOE.sortStreams(all), blocked, reasons };
+  return { streams: NOE.sortStreams(all), blocked, bridged, reasons };
 }
 
 async function fetchSubtitles(type, videoId) {
@@ -1476,8 +1589,9 @@ async function loadStreams() {
     return;
   }
   const ptCount = res.streams.filter((s) => s._ptScore >= 50).length;
+  const p2pNote = res.bridged ? `${res.bridged} fonte(s) torrent convertidas em HTTP pela ponte.` : "";
   const nodes = [h("div", { class: "notice" }, h("strong", { text: `${res.streams.length} fonte(s) HTTP • ${ptCount} em PT-BR • ${subs.filter((s) => s.isPt).length} legenda(s) PT` }),
-    h("p", { text: res.blocked ? `${res.blocked} link(s) P2P bloqueados (sem downloads).` : "Nenhum link P2P recebido." }))];
+    h("p", { text: [p2pNote, res.blocked ? `${res.blocked} link(s) P2P bloqueados (configure Debrid ou a ponte em Admin para liberar).` : (res.bridged ? "" : "Nenhum link P2P recebido.")].filter(Boolean).join(" ") }))];
   res.streams.slice(0, 40).forEach((s, i) => {
     const q = (streamLabelOf(s).match(/2160p|4k|1080p|720p|480p/i) || [])[0];
     const desc = (s.title || s.description || "").replace(/\s+/g, " ").slice(0, 220);
@@ -1486,6 +1600,7 @@ async function loadStreams() {
         h("div", { class: "stream-head" }, h("span", { text: s.name || s.addonName }),
           s._ptScore >= 100 ? h("span", { class: "badge badge-pt", text: "PT-BR" }) : s._ptScore >= 50 ? h("span", { class: "badge badge-pt", text: "LEG PT" }) : null,
           q ? h("span", { class: "badge", text: q.toUpperCase() }) : null,
+          s._viaBridge ? h("span", { class: "badge badge-warn", text: "P2P via ponte" }) : null,
           h("span", { class: "badge", text: s.addonName })),
         h("div", { class: "stream-desc", text: desc })),
       icon("play", "icon-lg icon-fill")));
@@ -1503,7 +1618,7 @@ function playStream(list, index) {
   const epTag = item.type === "series" ? ` • T${detail.season} EP ${detail.episode}` : "";
   openMediaPlayer({
     title: item.name + epTag, url: st.url, kind: /\.m3u8(\?|$)/i.test(st.url) ? "hls" : "video", headers: hdr || null,
-    subtitles: detail.subs, streamList: list, streamIndex: index,
+    subtitles: detail.subs, streamList: list, streamIndex: index, viaBridge: Boolean(st._viaBridge),
     resumeTime: same ? hist.resumeTime : 0,
     progressMeta: { id: item.id, type: item.type, name: item.name, poster: item.poster, background: item.background, releaseInfo: item.releaseInfo, description: item.description, _ptBr: Boolean(item._ptBr), season: item.type === "series" ? detail.season : undefined, episode: item.type === "series" ? detail.episode : undefined }
   });
@@ -1539,6 +1654,7 @@ function stopMedia() {
 }
 
 function buildAttempts(o) {
+  if (o.viaBridge) return [{ proxy: false, kind: "video" }]; // a ponte costuma estar na sua rede: o Worker não a alcança
   const mode = state.config.proxyMode;
   const needsProxy = o.forceProxy === true || (o.headers && Object.keys(o.headers).length) || NOE.needsProxyForPage(o.url);
   const kind = o.kind;
@@ -1713,10 +1829,28 @@ function renderEpgModal() {
   }));
 }
 
+function renderCommunityAddons() {
+  $("communityAddonsList").replaceChildren(...COMMUNITY_ADDONS.map((c) => h("div", { class: "addon-row" },
+    h("div", null, h("strong", { text: c.name }), h("div", { class: "small muted", text: c.kind })),
+    h("a", { class: "btn", href: c.page, target: "_blank", rel: "noopener noreferrer", "data-focusable": true }, icon("external", "icon-sm"), h("span", { text: "Abrir página" })))));
+  $("debridProvider").replaceChildren(...Object.entries(DEBRID_PROVIDERS).map(([k, v]) => h("option", { value: k, text: v })));
+}
+async function installDebrid() {
+  const key = $("debridKey").value.trim(); if (key.length < 8) return toast("Cole a chave de API do serviço Debrid.", "err");
+  const url = torrentioDebridUrl($("debridProvider").value, key);
+  try {
+    const a = await fetchManifest(url);
+    state.addons = state.addons.filter((x) => !/torrentio\.strem\.fun\/language=portuguese/.test(x.transportUrl));
+    state.addons.push({ ...a, base: false });
+    store.set(KEYS.ADDONS, state.addons); updateCounters(); renderAddonsManager(); $("debridKey").value = "";
+    toast("Torrentio + Debrid instalado.", "ok");
+  } catch (err) { toast("Não consegui instalar: " + err.message, "err"); }
+}
+
 function renderAddonsManager() {
   $("addonsManagerList").replaceChildren(...state.addons.map((a) => h("div", { class: "addon-row" },
     h("div", null,
-      h("div", { class: "row" }, h("strong", { text: a.manifest.name }), h("span", { class: "badge " + (a.online ? "badge-pt" : "badge-danger"), text: a.online ? "online" : "offline" }), a.base ? h("span", { class: "badge", text: "base" }) : null,
+      h("div", { class: "row" }, h("strong", { text: a.manifest.name }), h("span", { class: "badge " + (a.online ? "badge-pt" : "badge-danger"), text: a.online ? "online" : "offline" }), a.base ? h("span", { class: "badge", text: "base" }) : null, a.needs === "p2p" ? h("span", { class: "badge badge-warn", text: bridgeTemplateActive() ? "torrent via ponte" : "exige ponte/Debrid" }) : null,
         ...(a.manifest.resources || []).map((r) => h("span", { class: "badge", text: typeof r === "string" ? r : r.name }))),
       h("div", { class: "addon-url", text: a.transportUrl })),
     a.base ? null : h("button", { class: "btn btn-danger", type: "button", "data-focusable": true, onclick: () => { state.addons = state.addons.filter((x) => x !== a); store.set(KEYS.ADDONS, state.addons); updateCounters(); renderAddonsManager(); } }, icon("trash", "icon-sm"), h("span", { text: "Remover" })))));
@@ -1735,13 +1869,38 @@ async function installAddon() {
 
 function fillAdmin() {
   $("workerUrlInput").value = state.config.workerUrl; $("proxyModeSelect").value = state.config.proxyMode; $("epgUrlInput").value = state.config.epgUrl;
+  const b = state.config.p2pBridge || DEFAULT_CONFIG.p2pBridge;
+  $("bridgePreset").value = b.preset; $("bridgeHost").value = b.host || ""; $("bridgeTemplate").value = b.template || "";
+}
+function onBridgePresetChange() {
+  const preset = $("bridgePreset").value, host = $("bridgeHost").value.trim();
+  if (preset === "off") { $("bridgeTemplate").value = ""; return; }
+  $("bridgeTemplate").value = NOE.bridgeTemplate(preset, host || "https://SEU-SERVIDOR");
+}
+function readBridgeForm() {
+  const preset = $("bridgePreset").value;
+  return { preset, host: $("bridgeHost").value.trim(), template: preset === "off" ? "" : $("bridgeTemplate").value.trim() };
+}
+async function testBridge() {
+  const out = $("bridgeTestResult"), b = readBridgeForm();
+  if (b.preset === "off") { out.textContent = "Ponte desativada."; return; }
+  const problem = NOE.bridgeProblem(b.template, location.protocol);
+  if (problem) { out.textContent = "Problema: " + problem + "."; return; }
+  let base; try { base = new URL(b.template.replace(/\{[a-z0-9]+\}/gi, "x")).origin; } catch { out.textContent = "URL inválida."; return; }
+  out.textContent = "Testando " + base + " ...";
+  try { await timedFetch(base + (b.preset === "torrserver" ? "/echo" : "/settings"), { mode: "no-cors" }, 6000); out.textContent = "Servidor alcançável. Abra um título com fontes torrent para testar a reprodução."; }
+  catch { out.textContent = "Não foi possível alcançar " + base + " a partir deste navegador."; }
 }
 function applyShieldLabel() { $("shieldLabel").textContent = "Shield: " + (state.config.omniShield ? "ON" : "OFF"); $("btnShield").setAttribute("aria-pressed", String(state.config.omniShield)); }
 function saveAdmin() {
   const w = $("workerUrlInput").value.trim().replace(/\/+$/, "");
   if (!/^https:\/\/.+/i.test(w)) return toast("A URL do Worker precisa começar com https://", "err");
-  state.config = { ...state.config, workerUrl: w, proxyMode: $("proxyModeSelect").value, epgUrl: $("epgUrlInput").value.trim() || DEFAULT_CONFIG.epgUrl };
-  store.set(KEYS.CONFIG, state.config); updateCounters(); pingWorker(); toast("Configurações salvas.", "ok");
+  const bridge = readBridgeForm();
+  const problem = bridge.preset !== "off" ? NOE.bridgeProblem(bridge.template, location.protocol) : null;
+  state.config = { ...state.config, workerUrl: w, proxyMode: $("proxyModeSelect").value, epgUrl: $("epgUrlInput").value.trim() || DEFAULT_CONFIG.epgUrl, p2pBridge: bridge };
+  store.set(KEYS.CONFIG, state.config); updateCounters(); pingWorker();
+  state.catalogCache.clear();
+  toast(problem ? "Salvo, mas a ponte não será usada: " + problem : "Configurações salvas.", problem ? "warn" : "ok");
 }
 function addCustomPortal() {
   const title = $("customTitle").value.trim(), url = $("customUrl").value.trim();
@@ -1786,6 +1945,9 @@ async function runDiagnostics() {
   try { const sb = await fetchSubtitles("movie", "tt0111161"); add("Legendas PT (OpenSubtitles v3)", sb.some((s) => s.isPt) ? "ok" : "warn", `${sb.filter((s) => s.isPt).length} PT • primeira: ${(sb[0] || {}).label || "nenhuma"}`); } catch (e) { add("Legendas PT", "warn", e.message); }
   const f = NOE.filterHttpStreams([{ infoHash: "x" }, { url: "magnet:?xt=urn:btih:1" }, { url: "https://a/b.mp4" }]);
   add("Bloqueio P2P (magnet / infoHash)", f.blocked.length === 2 && f.playable.length === 1 ? "ok" : "err", `${f.blocked.length} bloqueados, ${f.playable.length} liberado`);
+  { const b = state.config.p2pBridge || {}; const pr = b.preset !== "off" && b.template ? NOE.bridgeProblem(b.template, location.protocol) : null;
+    add("Ponte torrent → HTTP (magnet/infoHash)", b.preset === "off" || !b.template ? "warn" : pr ? "err" : "ok", b.preset === "off" || !b.template ? "Desativada: links P2P ficam bloqueados. Use Debrid ou configure a ponte em Admin." : pr ? pr : `Ativa (${b.preset}) • ${b.template}`); }
+  { const hasDebrid = state.addons.some((x) => /torrentio\.strem\.fun\/.*(realdebrid|alldebrid|premiumize|debridlink|torbox)=/.test(x.transportUrl)); add("Debrid (torrent em HTTP)", hasDebrid ? "ok" : "warn", hasDebrid ? "Torrentio + Debrid instalado" : "Nenhum Torrentio com Debrid instalado (opcional)"); }
   add("Motor EPG XMLTV", state.epgMap.size ? "ok" : "warn", state.epgMap.size ? state.epgInfo : "XMLTV indisponível; fallback horário PT-BR ativo");
   const counts = NOE.CATEGORIES.map((c) => `${c}: ${state.portals.filter((p) => p.category === c).length}`);
   add("TV ao vivo e 6 categorias", state.portals.length ? "ok" : "err", `${state.portals.length} canais • ${counts.join(" • ")}`);
@@ -1849,7 +2011,11 @@ function bindEvents() {
   $("btnEpgGuide").addEventListener("click", () => { renderEpgModal(); openLayer("epgModal"); });
   $("closeEpgBtn").addEventListener("click", () => closeLayer("epgModal"));
   $("refreshEpgBtn").addEventListener("click", async () => { await loadEpg(true); renderEpgModal(); toast(`EPG: ${state.epgInfo}`, "ok"); });
-  $("btnAddons").addEventListener("click", () => { renderAddonsManager(); openLayer("addonsModal"); });
+  $("btnAddons").addEventListener("click", () => { renderAddonsManager(); renderCommunityAddons(); openLayer("addonsModal"); });
+  $("installDebridBtn").addEventListener("click", installDebrid);
+  $("bridgePreset").addEventListener("change", onBridgePresetChange);
+  $("bridgeHost").addEventListener("input", () => { if ($("bridgePreset").value !== "off" && $("bridgePreset").value !== "custom") onBridgePresetChange(); });
+  $("testBridgeBtn").addEventListener("click", testBridge);
   $("closeAddonsBtn").addEventListener("click", () => closeLayer("addonsModal"));
   $("installAddonBtn").addEventListener("click", installAddon);
   $("restoreBaseAddonsBtn").addEventListener("click", async () => { await initAddons({ force: true }); renderAddonsManager(); toast("Addons base restaurados.", "ok"); });
@@ -1881,7 +2047,12 @@ async function boot() {
   state.query = "";
   state.portals = migratePortals(); savePortals();
   fillAdmin(); applyShieldLabel(); updateCounters(); bindEvents();
-  state.addonsReady = initAddons();
+  state.addonsReady = initAddons().then(async (list) => {
+    const params = new URLSearchParams(location.search).getAll("addon");
+    for (const u of params) { try { const f = await fetchManifest(u); if (!state.addons.some((x) => x.transportUrl === f.transportUrl)) { state.addons.push({ ...f, base: false }); toast(`Addon "${f.manifest.name}" instalado pelo link.`, "ok"); } } catch { toast("Addon do link não pôde ser instalado.", "err"); } }
+    if (params.length) { store.set(KEYS.ADDONS, state.addons); updateCounters(); }
+    return list;
+  });
   pingWorker();
   render();
   state.addonsReady.then(() => { updateCounters(); });
