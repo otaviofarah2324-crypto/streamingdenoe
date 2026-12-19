@@ -1,0 +1,16 @@
+{
+  "name": "streamingdenoe",
+  "version": "7.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Streaming de Noé — hub PT-BR (GitHub Pages) + Cloudflare Worker proxy",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "validate": "node validate-streamingdenoe.mjs",
+    "validate:offline": "node validate-streamingdenoe.mjs --offline",
+    "validate:interactive": "node validate-streamingdenoe.mjs --interactive",
+    "test:local": "bash test/run-validate-local.sh"
+  },
+  "devDependencies": { "jsdom": "^26.0.0", "wrangler": "^4.0.0" }
+}
